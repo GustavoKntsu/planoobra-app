@@ -1,0 +1,161 @@
+package com.example.planoobra.data.local.entity
+
+import androidx.room.ColumnInfo
+import androidx.room.Entity
+import androidx.room.ForeignKey
+import androidx.room.Index
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "obras")
+data class ObraEntity(
+    @PrimaryKey val id: String,
+    val titulo: String,
+    val descricao: String = "",
+    val localizacao: String = "",
+    val status: String = "Em andamento",
+    @ColumnInfo(name = "atualizado_em") val atualizadoEm: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "funcionarios",
+    foreignKeys = [
+        ForeignKey(
+            entity = ObraEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["obra_id"],
+            onDelete = ForeignKey.SET_NULL
+        )
+    ],
+    indices = [Index("obra_id")]
+)
+data class FuncionarioEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "obra_id") val obraId: String? = null,
+    val nome: String,
+    val funcao: String,
+    @ColumnInfo(name = "status_presenca") val statusPresenca: String = "Presente",
+    @ColumnInfo(name = "foto_url") val fotoUrl: String = "",
+    @ColumnInfo(name = "atualizado_em") val atualizadoEm: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "materiais",
+    foreignKeys = [
+        ForeignKey(
+            entity = ObraEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["obra_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("obra_id")]
+)
+data class MaterialEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "obra_id") val obraId: String,
+    val item: String,
+    val quantidade: Double,
+    @ColumnInfo(name = "quantidade_minima") val quantidadeMinima: Double = 0.0,
+    val unidade: String,
+    val urgencia: String = "Normal",
+    val status: String = "Aberto",
+    @ColumnInfo(name = "foto_url") val fotoUrl: String = "",
+    @ColumnInfo(name = "atualizado_em") val atualizadoEm: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "movimentacoes_estoque",
+    foreignKeys = [
+        ForeignKey(
+            entity = MaterialEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["material_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = ObraEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["obra_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("material_id"), Index("obra_id")]
+)
+data class MovimentacaoEstoqueEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "material_id") val materialId: String,
+    @ColumnInfo(name = "obra_id") val obraId: String,
+    val tipo: String,
+    val quantidade: Double,
+    val responsavel: String = "",
+    val observacao: String = "",
+    @ColumnInfo(name = "data_hora") val dataHora: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "tarefas",
+    foreignKeys = [
+        ForeignKey(
+            entity = ObraEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["obra_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("obra_id")]
+)
+data class TarefaEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "obra_id") val obraId: String,
+    val titulo: String,
+    val descricao: String = "",
+    @ColumnInfo(name = "responsavel_id") val responsavelId: String = "",
+    val prazo: String = "",
+    val status: String = "A fazer",
+    @ColumnInfo(name = "atualizado_em") val atualizadoEm: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "atualizado_por") val atualizadoPor: String = ""
+)
+
+@Entity(
+    tableName = "ocorrencias",
+    foreignKeys = [
+        ForeignKey(
+            entity = ObraEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["obra_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("obra_id")]
+)
+data class OcorrenciaEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "obra_id") val obraId: String,
+    @ColumnInfo(name = "trabalhador_nome") val trabalhadorNome: String,
+    val data: String,
+    val tipo: String,
+    val observacao: String = "",
+    @ColumnInfo(name = "atualizado_em") val atualizadoEm: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "historico_eventos",
+    foreignKeys = [
+        ForeignKey(
+            entity = ObraEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["obra_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ],
+    indices = [Index("obra_id")]
+)
+data class EventoHistoricoEntity(
+    @PrimaryKey val id: String,
+    @ColumnInfo(name = "obra_id") val obraId: String,
+    @ColumnInfo(name = "data_hora") val dataHora: Long = System.currentTimeMillis(),
+    val acao: String,
+    val autor: String,
+    val detalhe: String = "",
+    val tipo: String = "Obra"
+)
