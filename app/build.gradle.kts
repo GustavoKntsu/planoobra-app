@@ -58,6 +58,13 @@ dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.3")
 
+    // Requisições HTTP e API REST Relacional (Retrofit2 + OkHttp3 + Gson)
+    implementation(libs.retrofit.core)
+    implementation(libs.retrofit.converter.gson)
+    implementation(libs.okhttp.core)
+    implementation(libs.okhttp.logging)
+    implementation(libs.gson)
+
     /* --- FIREBASE COMENTADO PARA MODO DEMONSTRAÇÃO ---
     // Import the Firebase BoM
     implementation(platform("com.google.firebase:firebase-bom:34.11.0"))
