@@ -159,3 +159,23 @@ data class EventoHistoricoEntity(
     val detalhe: String = "",
     val tipo: String = "Obra"
 )
+
+@Entity(
+    tableName = "fila_sincronizacao",
+    indices = [
+        Index(value = ["entidade", "registro_id"], unique = true),
+        Index(value = ["criado_em"])
+    ]
+)
+data class SyncOperationEntity(
+    @PrimaryKey val id: String,
+    val entidade: String,
+    @ColumnInfo(name = "registro_id") val registroId: String,
+    @ColumnInfo(name = "obra_id") val obraId: String? = null,
+    val operacao: String, // "UPSERT" ou "DELETE"
+    @ColumnInfo(name = "payload_json") val payloadJson: String = "",
+    @ColumnInfo(name = "criado_em") val criadoEm: Long = System.currentTimeMillis(),
+    @ColumnInfo(name = "atualizado_em") val atualizadoEm: Long = System.currentTimeMillis(),
+    val tentativas: Int = 0,
+    @ColumnInfo(name = "ultimo_erro") val ultimoErro: String? = null
+)
