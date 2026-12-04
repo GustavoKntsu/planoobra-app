@@ -1,7 +1,7 @@
 package com.example.planoobra.screens.telasscreens
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,7 +21,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.Apartment
 import androidx.compose.material.icons.filled.Badge
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Engineering
@@ -29,8 +28,6 @@ import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,8 +38,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -61,19 +56,29 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.planoobra.R
 import com.example.planoobra.auth.AuthViewModel
 import com.example.planoobra.auth.DemoUser
+import com.example.planoobra.components.CleanCard
+import com.example.planoobra.components.StatusBadge
 import com.example.planoobra.firebase.FirebaseRepository
 import com.example.planoobra.firebase.OcorrenciaRepository
 import com.example.planoobra.firebase.PedidoMaterialRepository
 import com.example.planoobra.firebase.TarefaRepository
 import com.example.planoobra.models.Obra
+import com.example.planoobra.ui.theme.AmareloAviso
 import com.example.planoobra.ui.theme.AzulObra
+import com.example.planoobra.ui.theme.BordaSutil
+import com.example.planoobra.ui.theme.Branco
+import com.example.planoobra.ui.theme.CinzaFundo
 import com.example.planoobra.ui.theme.LaranjaObra
 import com.example.planoobra.ui.theme.PlanoObraTheme
+import com.example.planoobra.ui.theme.TextoSecundario
+import com.example.planoobra.ui.theme.VerdeSucesso
+import com.example.planoobra.ui.theme.VermelhoAlerta
 import kotlinx.coroutines.launch
 
 @Composable
@@ -103,7 +108,6 @@ fun ProfileScreen(
     )
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProfileContent(
     usuario: DemoUser,
@@ -123,116 +127,84 @@ fun ProfileContent(
 
     Scaffold(
         modifier = modifier,
+        containerColor = CinzaFundo,
         snackbarHost = { SnackbarHost(snackbarHostState) }
     ) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // 1. Cabeçalho do Perfil
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        color = AzulObra,
-                        shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
-                    )
-                    .padding(horizontal = 24.dp, vertical = 24.dp)
-            ) {
+            // 1. Cabeçalho limpo + métricas consolidadas em um único card
+            CleanCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp)
                 ) {
-                    Surface(
-                        shape = CircleShape,
-                        shadowElevation = 6.dp,
-                        color = Color.White,
-                        modifier = Modifier.size(92.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Image(
-                            painter = painterResource(id = R.drawable.profile_2),
-                            contentDescription = "Foto do perfil",
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(3.dp)
-                                .clip(CircleShape)
-                        )
+                        Surface(
+                            shape = CircleShape,
+                            color = AzulObra.copy(alpha = 0.08f),
+                            modifier = Modifier.size(64.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = R.drawable.profile_2),
+                                contentDescription = "Foto do perfil",
+                                contentScale = ContentScale.Crop,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .clip(CircleShape)
+                            )
+                        }
+                        Spacer(Modifier.width(14.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = usuario.displayName,
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.Bold,
+                                color = AzulObra,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = usuario.cargo,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextoSecundario,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            StatusBadge(text = usuario.crea, color = LaranjaObra)
+                        }
                     }
 
-                    Spacer(Modifier.height(12.dp))
+                    HorizontalDivider(color = BordaSutil)
 
-                    Text(
-                        text = usuario.displayName,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.ExtraBold,
-                        color = Color.White
-                    )
-
-                    Text(
-                        text = usuario.cargo,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.9f),
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-
-                    SuggestionChip(
-                        onClick = { mostrarEditarPerfil = true },
-                        label = { Text(usuario.crea) },
-                        colors = SuggestionChipDefaults.suggestionChipColors(
-                            containerColor = LaranjaObra,
-                            labelColor = Color.White
-                        ),
-                        modifier = Modifier.padding(top = 6.dp)
-                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        EstatisticaCompacta(obras.size.toString(), "Obras", AzulObra, Modifier.weight(1f))
+                        EstatisticaCompacta("$tarefasConcluidas/$totalTarefas", "Tarefas", VerdeSucesso, Modifier.weight(1f))
+                        EstatisticaCompacta(totalPedidos.toString(), "Pedidos", LaranjaObra, Modifier.weight(1f))
+                        EstatisticaCompacta(totalOcorrencias.toString(), "Registros", AmareloAviso, Modifier.weight(1f))
+                    }
                 }
             }
 
-            // 2. Resumo de Atuação no Canteiro (Estatísticas)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                EstatisticaPerfilCard(
-                    valor = obras.size.toString(),
-                    legenda = "Obras",
-                    cor = AzulObra,
-                    modifier = Modifier.weight(1f)
-                )
-                EstatisticaPerfilCard(
-                    valor = "$tarefasConcluidas/$totalTarefas",
-                    legenda = "Tarefas OK",
-                    cor = Color(0xFF2E7D32),
-                    modifier = Modifier.weight(1f)
-                )
-                EstatisticaPerfilCard(
-                    valor = totalPedidos.toString(),
-                    legenda = "Pedidos",
-                    cor = LaranjaObra,
-                    modifier = Modifier.weight(1f)
-                )
-                EstatisticaPerfilCard(
-                    valor = totalOcorrencias.toString(),
-                    legenda = "Registros",
-                    cor = Color(0xFF8E6C00),
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // 3. Dados Profissionais e de Contato
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(2.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            // 2. Dados Profissionais (com um único botão Editar claro)
+            CleanCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -245,10 +217,10 @@ fun ProfileContent(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Dados Profissionais",
-                            style = MaterialTheme.typography.titleMedium,
+                            text = "Dados profissionais",
+                            style = MaterialTheme.typography.titleSmall,
                             fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.primary
+                            color = AzulObra
                         )
                         TextButton(onClick = { mostrarEditarPerfil = true }) {
                             Icon(
@@ -261,47 +233,20 @@ fun ProfileContent(
                         }
                     }
 
-                    InfoPerfilRow(
-                        icone = Icons.Default.Email,
-                        rotulo = "E-mail corporativo",
-                        valor = usuario.email
-                    )
-                    HorizontalDivider(color = Color(0xFFEEEEEE))
-                    InfoPerfilRow(
-                        icone = Icons.Default.Phone,
-                        rotulo = "Telefone / Plantão",
-                        valor = usuario.telefone
-                    )
-                    HorizontalDivider(color = Color(0xFFEEEEEE))
-                    InfoPerfilRow(
-                        icone = Icons.Default.Badge,
-                        rotulo = "Registro Profissional",
-                        valor = usuario.crea
-                    )
-                    HorizontalDivider(color = Color(0xFFEEEEEE))
-                    InfoPerfilRow(
-                        icone = Icons.Default.Engineering,
-                        rotulo = "Função no Canteiro",
-                        valor = usuario.cargo
-                    )
-                    HorizontalDivider(color = Color(0xFFEEEEEE))
-                    InfoPerfilRow(
-                        icone = Icons.Default.Apartment,
-                        rotulo = "Construtora / Empresa",
-                        valor = usuario.empresa
-                    )
+                    InfoPerfilRow(Icons.Default.Email, "E-mail", usuario.email)
+                    HorizontalDivider(color = BordaSutil)
+                    InfoPerfilRow(Icons.Default.Phone, "Telefone", usuario.telefone)
+                    HorizontalDivider(color = BordaSutil)
+                    InfoPerfilRow(Icons.Default.Badge, "Registro", usuario.crea)
+                    HorizontalDivider(color = BordaSutil)
+                    InfoPerfilRow(Icons.Default.Engineering, "Função", usuario.cargo)
+                    HorizontalDivider(color = BordaSutil)
+                    InfoPerfilRow(Icons.Default.Apartment, "Empresa", usuario.empresa)
                 }
             }
 
-            // 4. Obras Vinculadas ao Responsável
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 16.dp)
-                    .fillMaxWidth(),
-                elevation = CardDefaults.cardElevation(2.dp),
-                colors = CardDefaults.cardColors(containerColor = Color.White),
-                shape = RoundedCornerShape(14.dp)
-            ) {
+            // 3. Obras vinculadas
+            CleanCard(modifier = Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -309,46 +254,54 @@ fun ProfileContent(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text(
-                        text = "Obras sob Responsabilidade (${obras.size})",
-                        style = MaterialTheme.typography.titleMedium,
+                        text = "Obras sob responsabilidade (${obras.size})",
+                        style = MaterialTheme.typography.titleSmall,
                         fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
+                        color = AzulObra
                     )
 
                     if (obras.isEmpty()) {
                         Text(
                             text = "Nenhuma obra vinculada no momento.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextoSecundario
                         )
                     } else {
                         obras.forEachIndexed { index, obra ->
                             if (index > 0) {
-                                HorizontalDivider(color = Color(0xFFEEEEEE))
+                                HorizontalDivider(color = BordaSutil)
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
+                                Column(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
+                                ) {
                                     Text(
                                         text = obra.titulo,
-                                        style = MaterialTheme.typography.bodyLarge,
+                                        style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = AzulObra,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     if (obra.localizacao.isNotBlank()) {
                                         Text(
-                                            text = "📍 ${obra.localizacao}",
+                                            text = obra.localizacao,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            color = TextoSecundario,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = { Text(obra.status) }
+                                StatusBadge(
+                                    text = obra.status,
+                                    color = if (obra.status == "Concluída") VerdeSucesso else LaranjaObra
                                 )
                             }
                         }
@@ -356,47 +309,28 @@ fun ProfileContent(
                 }
             }
 
-            // 5. Botões de Ação da Conta
-            Column(
+            // 4. Sair da conta
+            OutlinedButton(
+                onClick = { confirmarLogout = true },
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, VermelhoAlerta.copy(alpha = 0.4f)),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = VermelhoAlerta),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .height(48.dp)
             ) {
-                OutlinedButton(
-                    onClick = { mostrarEditarPerfil = true },
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Icon(Icons.Default.Build, contentDescription = null)
-                    Spacer(Modifier.width(8.dp))
-                    Text("Editar Dados do Perfil", fontWeight = FontWeight.Bold)
-                }
-
-                Button(
-                    onClick = { confirmarLogout = true },
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFD32F2F)),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                ) {
-                    Icon(
-                        Icons.AutoMirrored.Filled.ExitToApp,
-                        contentDescription = null,
-                        tint = Color.White
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text("Sair da Conta", color = Color.White, fontWeight = FontWeight.Bold)
-                }
+                Icon(
+                    Icons.AutoMirrored.Filled.ExitToApp,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Text("Sair da conta", fontWeight = FontWeight.SemiBold)
             }
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
         }
 
-        // BottomSheet para Editar Perfil
         if (mostrarEditarPerfil) {
             EditarPerfilBottomSheet(
                 usuario = usuario,
@@ -411,7 +345,6 @@ fun ProfileContent(
             )
         }
 
-        // Confirmação de Logout
         if (confirmarLogout) {
             AlertDialog(
                 onDismissRequest = { confirmarLogout = false },
@@ -424,7 +357,7 @@ fun ProfileContent(
                             onLogout()
                         }
                     ) {
-                        Text("Sair", color = Color(0xFFD32F2F), fontWeight = FontWeight.Bold)
+                        Text("Sair", color = VermelhoAlerta, fontWeight = FontWeight.Bold)
                     }
                 },
                 dismissButton = {
@@ -438,36 +371,28 @@ fun ProfileContent(
 }
 
 @Composable
-private fun EstatisticaPerfilCard(
+private fun EstatisticaCompacta(
     valor: String,
     legenda: String,
     cor: Color,
     modifier: Modifier = Modifier
 ) {
-    Card(
+    Column(
         modifier = modifier,
-        elevation = CardDefaults.cardElevation(2.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(12.dp)
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp, horizontal = 6.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Text(
-                text = valor,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.ExtraBold,
-                color = cor
-            )
-            Text(
-                text = legenda,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = valor,
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = cor
+        )
+        Text(
+            text = legenda,
+            style = MaterialTheme.typography.labelSmall,
+            color = TextoSecundario
+        )
     }
 }
 
@@ -483,15 +408,15 @@ private fun InfoPerfilRow(
     ) {
         Surface(
             shape = CircleShape,
-            color = AzulObra.copy(alpha = 0.1f),
-            modifier = Modifier.size(40.dp)
+            color = AzulObra.copy(alpha = 0.08f),
+            modifier = Modifier.size(36.dp)
         ) {
             Box(contentAlignment = Alignment.Center) {
                 Icon(
                     imageVector = icone,
                     contentDescription = rotulo,
                     tint = AzulObra,
-                    modifier = Modifier.size(20.dp)
+                    modifier = Modifier.size(18.dp)
                 )
             }
         }
@@ -500,11 +425,11 @@ private fun InfoPerfilRow(
             Text(
                 text = rotulo,
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
+                color = TextoSecundario
             )
             Text(
                 text = valor,
-                style = MaterialTheme.typography.bodyLarge,
+                style = MaterialTheme.typography.bodyMedium,
                 fontWeight = FontWeight.Medium,
                 color = MaterialTheme.colorScheme.onSurface
             )
@@ -538,7 +463,7 @@ private fun EditarPerfilBottomSheet(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "Editar Perfil Profissional",
+                text = "Editar perfil",
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.primary
@@ -605,7 +530,7 @@ private fun EditarPerfilBottomSheet(
             ) {
                 Text(
                     text = "Salvar alterações",
-                    color = Color.White,
+                    color = Branco,
                     fontWeight = FontWeight.Bold,
                     modifier = Modifier.padding(6.dp)
                 )

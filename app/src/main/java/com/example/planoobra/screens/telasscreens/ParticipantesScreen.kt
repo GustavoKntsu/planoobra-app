@@ -3,31 +3,23 @@ package com.example.planoobra.screens.telasscreens
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -43,18 +35,27 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.planoobra.auth.AuthViewModel
 import com.example.planoobra.auth.DemoUser
+import com.example.planoobra.components.CleanCard
+import com.example.planoobra.components.EmptyStateCard
+import com.example.planoobra.components.FilterChipRow
+import com.example.planoobra.components.ItemOverflowMenu
 import com.example.planoobra.components.ParticipanteBottomSheet
 import com.example.planoobra.firebase.HistoricoRepository
 import com.example.planoobra.firebase.ParticipanteRepository
 import com.example.planoobra.models.Participante
 import com.example.planoobra.ui.theme.AzulObra
+import com.example.planoobra.ui.theme.Branco
+import com.example.planoobra.ui.theme.CinzaFundo
+import com.example.planoobra.ui.theme.LaranjaObra
 import com.example.planoobra.ui.theme.PlanoObraTheme
+import com.example.planoobra.ui.theme.TextoSecundario
+import com.example.planoobra.ui.theme.VermelhoAlerta
 import kotlinx.coroutines.launch
 
 @Composable
@@ -86,8 +87,6 @@ fun ParticipantesScreen(modifier: Modifier = Modifier) {
     )
 }
 
-// Separada da ParticipantesScreen para o @Preview funcionar sem os repositórios
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ParticipantesContent(
     participantes: List<Participante>,
@@ -102,7 +101,6 @@ fun ParticipantesContent(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    // A função selecionada continua como opção mesmo sem participantes, para a mensagem de vazio fazer sentido
     val funcoes = (participantes.map { it.funcao } + filtroFuncao)
         .filter { it != "Todos" }
         .distinct()
@@ -113,6 +111,7 @@ fun ParticipantesContent(
 
     Scaffold(
         modifier = modifier,
+        containerColor = CinzaFundo,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
@@ -120,57 +119,57 @@ fun ParticipantesContent(
                     participanteEmEdicao = null
                     mostrarFormulario = true
                 },
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = Color.White
+                containerColor = LaranjaObra,
+                contentColor = Branco
             ) {
                 Icon(Icons.Filled.Add, contentDescription = "Adicionar participante")
             }
         }
     ) { padding ->
         LazyColumn(
-            contentPadding = padding,
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding() + 4.dp,
+                bottom = padding.calculateBottomPadding() + 88.dp
+            ),
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             item {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    (listOf("Todos") + funcoes).forEach { funcao ->
-                        val quantidade = if (funcao == "Todos") participantes.size
+                FilterChipRow(
+                    options = listOf("Todos") + funcoes,
+                    selected = filtroFuncao,
+                    onSelect = { filtroFuncao = it },
+                    labelFor = { funcao ->
+                        val qtd = if (funcao == "Todos") participantes.size
                         else participantes.count { it.funcao == funcao }
-                        FilterChip(
-                            selected = filtroFuncao == funcao,
-                            onClick = { filtroFuncao = funcao },
-                            label = { Text("$funcao ($quantidade)") }
-                        )
+                        "$funcao ($qtd)"
                     }
-                }
+                )
             }
 
             if (participantesFiltrados.isEmpty()) {
                 item {
-                    MensagemVazia(
-                        texto = if (filtroFuncao == "Todos") {
-                            "Nenhum participante cadastrado.\nToque no + para adicionar."
+                    EmptyStateCard(
+                        icon = Icons.Outlined.Groups,
+                        title = if (filtroFuncao == "Todos") {
+                            "Nenhum participante cadastrado"
                         } else {
-                            "Nenhum participante com a função \"$filtroFuncao\"."
-                        }
+                            "Sem participantes em \"$filtroFuncao\""
+                        },
+                        subtitle = "Toque no botão + para adicionar um integrante à equipe."
                     )
                 }
             } else {
                 items(items = participantesFiltrados, key = { it.id }) { participante ->
-                    Card(
+                    val abrirEdicao = {
+                        participanteEmEdicao = participante
+                        mostrarFormulario = true
+                    }
+                    CleanCard(
                         modifier = Modifier
                             .padding(horizontal = 16.dp)
                             .fillMaxWidth(),
-                        elevation = CardDefaults.cardElevation(2.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(12.dp)
+                        onClick = abrirEdicao
                     ) {
                         Row(
                             modifier = Modifier
@@ -180,7 +179,7 @@ fun ParticipantesContent(
                         ) {
                             Surface(
                                 shape = CircleShape,
-                                color = AzulObra.copy(alpha = 0.1f),
+                                color = AzulObra.copy(alpha = 0.10f),
                                 modifier = Modifier.size(40.dp)
                             ) {
                                 Box(contentAlignment = Alignment.Center) {
@@ -195,39 +194,28 @@ fun ParticipantesContent(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = participante.nome,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = AzulObra,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = participante.funcao,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.secondary
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextoSecundario,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                            IconButton(onClick = {
-                                participanteEmEdicao = participante
-                                mostrarFormulario = true
-                            }) {
-                                Icon(
-                                    Icons.Default.Edit,
-                                    contentDescription = "Editar participante",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                            IconButton(onClick = { participanteParaExcluir = participante }) {
-                                Icon(
-                                    Icons.Default.Delete,
-                                    contentDescription = "Excluir participante",
-                                    tint = Color.Red
-                                )
-                            }
+                            ItemOverflowMenu(
+                                onEdit = abrirEdicao,
+                                onDelete = { participanteParaExcluir = participante }
+                            )
                         }
                     }
                 }
             }
-
-            item { Spacer(Modifier.height(80.dp)) }
         }
 
         if (mostrarFormulario) {
@@ -259,7 +247,7 @@ fun ParticipantesContent(
                             participanteParaExcluir = null
                         }
                     ) {
-                        Text("Excluir")
+                        Text("Excluir", color = VermelhoAlerta)
                     }
                 },
                 dismissButton = {

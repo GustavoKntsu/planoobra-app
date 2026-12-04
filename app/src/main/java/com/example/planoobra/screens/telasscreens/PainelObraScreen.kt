@@ -1,10 +1,11 @@
 package com.example.planoobra.screens.telasscreens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,32 +13,24 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AssignmentLate
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.PriorityHigh
-import androidx.compose.material.icons.filled.ReportProblem
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
-import androidx.compose.material3.SuggestionChipDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -49,14 +42,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.planoobra.auth.AuthViewModel
 import com.example.planoobra.auth.DemoUser
+import com.example.planoobra.components.CleanCard
 import com.example.planoobra.components.EditCarBottomSheet
+import com.example.planoobra.components.EmptyStateCard
+import com.example.planoobra.components.FilterChipRow
 import com.example.planoobra.components.PedidoMaterialBottomSheet
+import com.example.planoobra.components.StatusBadge
 import com.example.planoobra.components.formatarQuantidade
 import com.example.planoobra.firebase.FirebaseRepository
 import com.example.planoobra.firebase.OcorrenciaRepository
@@ -66,9 +63,16 @@ import com.example.planoobra.models.Obra
 import com.example.planoobra.models.Ocorrencia
 import com.example.planoobra.models.PedidoMaterial
 import com.example.planoobra.models.Tarefa
+import com.example.planoobra.ui.theme.AmareloAviso
 import com.example.planoobra.ui.theme.AzulObra
+import com.example.planoobra.ui.theme.BordaSutil
+import com.example.planoobra.ui.theme.Branco
+import com.example.planoobra.ui.theme.CinzaFundo
 import com.example.planoobra.ui.theme.LaranjaObra
 import com.example.planoobra.ui.theme.PlanoObraTheme
+import com.example.planoobra.ui.theme.TextoSecundario
+import com.example.planoobra.ui.theme.VerdeSucesso
+import com.example.planoobra.ui.theme.VermelhoAlerta
 import kotlinx.coroutines.launch
 
 @Composable
@@ -88,7 +92,6 @@ fun PainelObraScreen(modifier: Modifier = Modifier) {
     )
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PainelObraContent(
     obras: List<Obra>,
@@ -103,6 +106,7 @@ fun PainelObraContent(
 ) {
     var obraSelecionadaId by remember { mutableStateOf("TODAS") }
     var filtroCategoria by remember { mutableStateOf("Todas") }
+    var mostrarMenuAcao by remember { mutableStateOf(false) }
 
     var mostrarNovoPedido by remember { mutableStateOf(false) }
     var pedidoEmEdicao by remember { mutableStateOf<PedidoMaterial?>(null) }
@@ -140,292 +144,226 @@ fun PainelObraContent(
     }
     val pedidosUrgentes = pedidosPendentes.filter { it.urgencia == "Urgente" }
 
+    val opcoesObras = remember(obras) { listOf("TODAS") + obras.map { it.id } }
+
     Scaffold(
         modifier = modifier,
-        snackbarHost = { SnackbarHost(snackbarHostState) }
+        containerColor = CinzaFundo,
+        snackbarHost = { SnackbarHost(snackbarHostState) },
+        floatingActionButton = {
+            Box {
+                FloatingActionButton(
+                    onClick = { mostrarMenuAcao = true },
+                    containerColor = LaranjaObra,
+                    contentColor = Branco
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = "Nova ação")
+                }
+                DropdownMenu(
+                    expanded = mostrarMenuAcao,
+                    onDismissRequest = { mostrarMenuAcao = false },
+                    containerColor = Branco
+                ) {
+                    DropdownMenuItem(
+                        text = { Text("Novo pedido de material") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Inventory2,
+                                contentDescription = null,
+                                tint = LaranjaObra,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = {
+                            mostrarMenuAcao = false
+                            pedidoEmEdicao = obraAtual?.let { PedidoMaterial(obraId = it.id) }
+                            salvandoPedido = false
+                            mostrarNovoPedido = true
+                        }
+                    )
+                    DropdownMenuItem(
+                        text = { Text("Nova tarefa") },
+                        leadingIcon = {
+                            Icon(
+                                Icons.Default.Build,
+                                contentDescription = null,
+                                tint = AzulObra,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        },
+                        onClick = {
+                            mostrarMenuAcao = false
+                            tarefaEmEdicao = null
+                            mostrarFormularioTarefa = true
+                        }
+                    )
+                }
+            }
+        }
     ) { padding ->
         LazyColumn(
-            contentPadding = padding,
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding() + 8.dp,
+                bottom = padding.calculateBottomPadding() + 88.dp
+            ),
             modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // 1. Seletor de Obra
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = "Filtrar por obra",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        FilterChip(
-                            selected = obraSelecionadaId == "TODAS",
-                            onClick = { obraSelecionadaId = "TODAS" },
-                            label = { Text("Todas (${obras.size})") }
-                        )
-                        obras.forEach { obra ->
-                            FilterChip(
-                                selected = obraSelecionadaId == obra.id,
-                                onClick = { obraSelecionadaId = obra.id },
-                                label = { Text(obra.titulo) }
-                            )
+            // 1. Seletor horizontal compacto de Obra
+            if (obras.isNotEmpty()) {
+                item {
+                    FilterChipRow(
+                        options = opcoesObras,
+                        selected = obraSelecionadaId,
+                        onSelect = { obraSelecionadaId = it },
+                        labelFor = { id ->
+                            if (id == "TODAS") "Todas (${obras.size})"
+                            else obrasPorId[id]?.titulo ?: "Obra"
                         }
-                    }
+                    )
                 }
             }
 
-            // 2. Detalhes da Obra selecionada (quando filtrada)
-            if (obraAtual != null) {
-                item {
-                    Card(
+            // 2. Resumo unificado (Progresso + 4 métricas clicáveis)
+            item {
+                CleanCard(
+                    modifier = Modifier
+                        .padding(horizontal = 16.dp)
+                        .fillMaxWidth()
+                ) {
+                    Column(
                         modifier = Modifier
-                            .padding(horizontal = 16.dp)
-                            .fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = AzulObra),
-                        shape = RoundedCornerShape(14.dp)
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
+                        if (obraAtual != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = obraAtual.titulo,
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = AzulObra,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                    if (obraAtual.localizacao.isNotBlank()) {
+                                        Text(
+                                            text = obraAtual.localizacao,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextoSecundario,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                StatusBadge(
+                                    text = obraAtual.status,
+                                    color = LaranjaObra
+                                )
+                            }
+                            HorizontalDivider(color = BordaSutil)
+                        }
+
+                        // Barra de progresso compacta
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = obraAtual.titulo,
-                                    style = MaterialTheme.typography.titleMedium,
+                                    text = "Progresso das tarefas",
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = AzulObra
+                                )
+                                Text(
+                                    text = "${(progressoTarefas * 100).toInt()}% ($tarefasConcluidas/${tarefasDaObra.size})",
+                                    style = MaterialTheme.typography.labelMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = Color.White,
-                                    modifier = Modifier.weight(1f)
-                                )
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = { Text(obraAtual.status) },
-                                    colors = SuggestionChipDefaults.suggestionChipColors(
-                                        containerColor = LaranjaObra,
-                                        labelColor = Color.White
-                                    )
+                                    color = LaranjaObra
                                 )
                             }
-                            if (obraAtual.localizacao.isNotBlank()) {
-                                Text(
-                                    text = "📍 ${obraAtual.localizacao}",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.9f)
-                                )
-                            }
-                            if (obraAtual.descricao.isNotBlank()) {
-                                Text(
-                                    text = obraAtual.descricao,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color.White.copy(alpha = 0.85f)
-                                )
-                            }
+                            LinearProgressIndicator(
+                                progress = { progressoTarefas },
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(7.dp)
+                                    .clip(RoundedCornerShape(4.dp)),
+                                color = LaranjaObra,
+                                trackColor = Color(0xFFEAECEF)
+                            )
                         }
-                    }
-                }
-            }
 
-            // 3. Card de Progresso Geral das Tarefas
-            item {
-                Card(
-                    modifier = Modifier
-                        .padding(horizontal = 16.dp)
-                        .fillMaxWidth(),
-                    elevation = CardDefaults.cardElevation(2.dp),
-                    colors = CardDefaults.cardColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(12.dp)
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
+                        HorizontalDivider(color = BordaSutil)
+
+                        // 4 métricas compactas em linha única (clicáveis para filtrar)
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = "Andamento das Tarefas",
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
+                            MetricaCompacta(
+                                valor = tarefasPendentes.size.toString(),
+                                rotulo = "Tarefas",
+                                cor = AzulObra,
+                                selecionado = filtroCategoria == "Tarefas",
+                                onClick = {
+                                    filtroCategoria = if (filtroCategoria == "Tarefas") "Todas" else "Tarefas"
+                                },
+                                modifier = Modifier.weight(1f)
                             )
-                            Text(
-                                text = "${(progressoTarefas * 100).toInt()}% concluído",
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = LaranjaObra
+                            MetricaCompacta(
+                                valor = pedidosPendentes.size.toString(),
+                                rotulo = "Pedidos",
+                                cor = LaranjaObra,
+                                selecionado = filtroCategoria == "Materiais",
+                                onClick = {
+                                    filtroCategoria = if (filtroCategoria == "Materiais") "Todas" else "Materiais"
+                                },
+                                modifier = Modifier.weight(1f)
                             )
-                        }
-                        LinearProgressIndicator(
-                            progress = { progressoTarefas },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(10.dp)
-                                .clip(RoundedCornerShape(5.dp)),
-                            color = LaranjaObra,
-                            trackColor = Color(0xFFE0E0E0)
-                        )
-                        Text(
-                            text = "$tarefasConcluidas de ${tarefasDaObra.size} tarefas concluídas • ${tarefasPendentes.size} pendentes",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                }
-            }
-
-            // 4. Indicadores de Pendências (4 Cards Resumo)
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ResumoPendenciaCard(
-                            titulo = "Tarefas Pendentes",
-                            valor = tarefasPendentes.size.toString(),
-                            subtitulo = "${tarefasPendentes.count { it.status == "A fazer" }} a fazer",
-                            icone = Icons.Default.AssignmentLate,
-                            corDestaque = AzulObra,
-                            onClick = { filtroCategoria = "Tarefas" },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ResumoPendenciaCard(
-                            titulo = "Pedidos Pendentes",
-                            valor = pedidosPendentes.size.toString(),
-                            subtitulo = "Abertos / Em análise",
-                            icone = Icons.Default.Inventory2,
-                            corDestaque = LaranjaObra,
-                            onClick = { filtroCategoria = "Materiais" },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        ResumoPendenciaCard(
-                            titulo = "Materiais Urgentes",
-                            valor = pedidosUrgentes.size.toString(),
-                            subtitulo = "Prioridade máxima",
-                            icone = Icons.Default.PriorityHigh,
-                            corDestaque = Color(0xFFD32F2F),
-                            onClick = { filtroCategoria = "Urgentes" },
-                            modifier = Modifier.weight(1f)
-                        )
-                        ResumoPendenciaCard(
-                            titulo = "Ocorrências",
-                            valor = ocorrenciasDaObra.size.toString(),
-                            subtitulo = "${ocorrenciasDaObra.count { it.tipo == "Falta" }} faltas registradas",
-                            icone = Icons.Default.ReportProblem,
-                            corDestaque = Color(0xFF8E6C00),
-                            onClick = { filtroCategoria = "Ocorrências" },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-
-            // 5. Botões de Ação Rápida (Novo Pedido de Material e Nova Tarefa)
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            pedidoEmEdicao = if (obraAtual != null) {
-                                PedidoMaterial(obraId = obraAtual.id)
-                            } else {
-                                null
-                            }
-                            salvandoPedido = false
-                            mostrarNovoPedido = true
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = LaranjaObra),
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            Icons.Default.Add,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Novo Pedido")
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            tarefaEmEdicao = null
-                            mostrarFormularioTarefa = true
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            Icons.Default.Build,
-                            contentDescription = null,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text("Nova Tarefa")
-                    }
-                }
-            }
-
-            // 6. Filtro de Categoria de Pendências
-            item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp)
-                ) {
-                    Text(
-                        text = "Pendências da Obra",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.primary
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        listOf("Todas", "Urgentes", "Materiais", "Tarefas", "Ocorrências").forEach { cat ->
-                            FilterChip(
-                                selected = filtroCategoria == cat,
-                                onClick = { filtroCategoria = cat },
-                                label = { Text(cat) }
+                            MetricaCompacta(
+                                valor = pedidosUrgentes.size.toString(),
+                                rotulo = "Urgentes",
+                                cor = VermelhoAlerta,
+                                selecionado = filtroCategoria == "Urgentes",
+                                onClick = {
+                                    filtroCategoria = if (filtroCategoria == "Urgentes") "Todas" else "Urgentes"
+                                },
+                                modifier = Modifier.weight(1f)
+                            )
+                            MetricaCompacta(
+                                valor = ocorrenciasDaObra.size.toString(),
+                                rotulo = "Registros",
+                                cor = AmareloAviso,
+                                selecionado = filtroCategoria == "Ocorrências",
+                                onClick = {
+                                    filtroCategoria = if (filtroCategoria == "Ocorrências") "Todas" else "Ocorrências"
+                                },
+                                modifier = Modifier.weight(1f)
                             )
                         }
                     }
                 }
             }
 
-            // 7. Seção: Pedidos de Material Pendentes / Urgentes
+            // 3. Filtro horizontal único de pendências
+            item {
+                FilterChipRow(
+                    options = listOf("Todas", "Urgentes", "Materiais", "Tarefas", "Ocorrências"),
+                    selected = filtroCategoria,
+                    onSelect = { filtroCategoria = it },
+                    labelFor = { it }
+                )
+            }
+
+            // 4. Pedidos de Material Pendentes / Urgentes
             val exibirMateriais = filtroCategoria in listOf("Todas", "Urgentes", "Materiais")
             val listaPedidosExibidos = if (filtroCategoria == "Urgentes") {
                 pedidosUrgentes
@@ -437,31 +375,28 @@ fun PainelObraContent(
                 item {
                     SecaoHeader(
                         titulo = if (filtroCategoria == "Urgentes") {
-                            "Pedidos de Material Urgentes (${listaPedidosExibidos.size})"
+                            "Materiais urgentes (${listaPedidosExibidos.size})"
                         } else {
-                            "Pedidos de Material Pendentes (${listaPedidosExibidos.size})"
+                            "Pedidos pendentes (${listaPedidosExibidos.size})"
                         }
                     )
                 }
                 items(items = listaPedidosExibidos, key = { "ped_${it.id}" }) { pedido ->
                     val obra = obrasPorId[pedido.obraId]
-                    Card(
+                    CleanCard(
                         modifier = Modifier
                             .padding(horizontal = 16.dp)
-                            .fillMaxWidth()
-                            .clickable {
-                                pedidoEmEdicao = pedido
-                                salvandoPedido = false
-                                mostrarNovoPedido = true
-                            },
-                        elevation = CardDefaults.cardElevation(2.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(12.dp)
+                            .fillMaxWidth(),
+                        onClick = {
+                            pedidoEmEdicao = pedido
+                            salvandoPedido = false
+                            mostrarNovoPedido = true
+                        }
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Row(
@@ -471,68 +406,53 @@ fun PainelObraContent(
                             ) {
                                 Text(
                                     text = pedido.item,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = AzulObra,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
                                 )
-                                if (pedido.urgencia == "Urgente") {
-                                    SuggestionChip(
-                                        onClick = {
-                                            pedidoEmEdicao = pedido
-                                            mostrarNovoPedido = true
-                                        },
-                                        label = { Text("URGENTE") },
-                                        colors = SuggestionChipDefaults.suggestionChipColors(
-                                            containerColor = Color.Red.copy(alpha = 0.15f),
-                                            labelColor = Color.Red
-                                        )
-                                    )
-                                }
+                                StatusBadge(
+                                    text = if (pedido.urgencia == "Urgente") "Urgente" else pedido.status,
+                                    color = if (pedido.urgencia == "Urgente") VermelhoAlerta else LaranjaObra
+                                )
                             }
                             Text(
-                                text = obra?.titulo ?: "Sem obra vinculada",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.secondary
-                            )
-                            Text(
-                                text = "Quantidade: ${formatarQuantidade(pedido.quantidade)} ${pedido.unidade} • Status: ${pedido.status}",
-                                style = MaterialTheme.typography.bodyMedium
-                            )
-                            Text(
-                                text = "Toque para atualizar status ou editar pedido",
+                                text = "${obra?.titulo ?: "Sem obra"} • ${formatarQuantidade(pedido.quantidade)} ${pedido.unidade} • ${pedido.status}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = TextoSecundario,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
                 }
             }
 
-            // 8. Seção: Tarefas Pendentes
+            // 5. Tarefas Pendentes
             val exibirTarefas = filtroCategoria in listOf("Todas", "Tarefas")
             if (exibirTarefas && tarefasPendentes.isNotEmpty()) {
                 item {
-                    SecaoHeader(titulo = "Tarefas Pendentes (${tarefasPendentes.size})")
+                    SecaoHeader(titulo = "Tarefas pendentes (${tarefasPendentes.size})")
                 }
                 items(items = tarefasPendentes, key = { "tar_${it.id}" }) { tarefa ->
                     val obra = obrasPorId[tarefa.obraId]
-                    Card(
+                    CleanCard(
                         modifier = Modifier
                             .padding(horizontal = 16.dp)
-                            .fillMaxWidth()
-                            .clickable {
-                                tarefaEmEdicao = tarefa
-                                mostrarFormularioTarefa = true
-                            },
-                        elevation = CardDefaults.cardElevation(2.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(12.dp)
+                            .fillMaxWidth(),
+                        onClick = {
+                            tarefaEmEdicao = tarefa
+                            mostrarFormularioTarefa = true
+                        }
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Row(
@@ -542,72 +462,53 @@ fun PainelObraContent(
                             ) {
                                 Text(
                                     text = tarefa.titulo,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = AzulObra,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
                                 )
-                                SuggestionChip(
-                                    onClick = {
-                                        tarefaEmEdicao = tarefa
-                                        mostrarFormularioTarefa = true
-                                    },
-                                    label = { Text(tarefa.status) }
+                                StatusBadge(
+                                    text = tarefa.status,
+                                    color = if (tarefa.status == "Em andamento") LaranjaObra else AzulObra
                                 )
                             }
+                            val detalhes = buildList {
+                                add(obra?.titulo ?: "Sem obra")
+                                if (tarefa.prazo.isNotBlank()) add("Prazo ${tarefa.prazo}")
+                            }.joinToString(" • ")
                             Text(
-                                text = obra?.titulo ?: "Sem obra vinculada",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.secondary
+                                text = detalhes,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextoSecundario,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
-                            if (tarefa.descricao.isNotBlank()) {
-                                Text(
-                                    text = tarefa.descricao,
-                                    style = MaterialTheme.typography.bodyMedium
-                                )
-                            }
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Text(
-                                    text = "Resp.: ${tarefa.responsavelId.ifBlank { currentUserLabel }}",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                if (tarefa.prazo.isNotBlank()) {
-                                    Text(
-                                        text = "Prazo: ${tarefa.prazo}",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = LaranjaObra
-                                    )
-                                }
-                            }
                         }
                     }
                 }
             }
 
-            // 9. Seção: Ocorrências e Ausências Recentes
+            // 6. Ocorrências Recentes
             val exibirOcorrencias = filtroCategoria in listOf("Todas", "Ocorrências")
             if (exibirOcorrencias && ocorrenciasDaObra.isNotEmpty()) {
                 item {
-                    SecaoHeader(titulo = "Ocorrências e Alertas da Equipe (${ocorrenciasDaObra.size})")
+                    SecaoHeader(titulo = "Ocorrências recentes (${ocorrenciasDaObra.size})")
                 }
                 items(items = ocorrenciasDaObra, key = { "oc_${it.id}" }) { ocorrencia ->
                     val obra = obrasPorId[ocorrencia.obraId]
-                    Card(
+                    CleanCard(
                         modifier = Modifier
                             .padding(horizontal = 16.dp)
-                            .fillMaxWidth(),
-                        elevation = CardDefaults.cardElevation(2.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(12.dp)
+                            .fillMaxWidth()
                     ) {
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(16.dp),
+                                .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Row(
@@ -617,29 +518,38 @@ fun PainelObraContent(
                             ) {
                                 Text(
                                     text = ocorrencia.trabalhadorNome,
-                                    fontWeight = FontWeight.Bold,
-                                    style = MaterialTheme.typography.titleMedium,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.weight(1f)
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = AzulObra,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .padding(end = 8.dp)
                                 )
-                                SuggestionChip(
-                                    onClick = {},
-                                    label = { Text(ocorrencia.tipo) },
-                                    colors = SuggestionChipDefaults.suggestionChipColors(
-                                        containerColor = LaranjaObra.copy(alpha = 0.15f),
-                                        labelColor = LaranjaObra
-                                    )
+                                StatusBadge(
+                                    text = ocorrencia.tipo,
+                                    color = if (ocorrencia.tipo == "Falta" || ocorrencia.tipo == "Acidente") {
+                                        VermelhoAlerta
+                                    } else {
+                                        LaranjaObra
+                                    }
                                 )
                             }
                             Text(
-                                text = "${obra?.titulo ?: "Obra"} • Data: ${ocorrencia.data}",
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.secondary
+                                text = "${obra?.titulo ?: "Obra"} • ${ocorrencia.data}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = TextoSecundario,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                             if (ocorrencia.observacao.isNotBlank()) {
                                 Text(
                                     text = ocorrencia.observacao,
-                                    style = MaterialTheme.typography.bodyMedium
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
                         }
@@ -647,7 +557,7 @@ fun PainelObraContent(
                 }
             }
 
-            // Caso nenhuma pendência seja encontrada para o filtro selecionado
+            // Estado vazio
             val nadaParaMostrar =
                 (!exibirMateriais || listaPedidosExibidos.isEmpty()) &&
                     (!exibirTarefas || tarefasPendentes.isEmpty()) &&
@@ -655,41 +565,21 @@ fun PainelObraContent(
 
             if (nadaParaMostrar) {
                 item {
-                    Card(
-                        modifier = Modifier
-                            .padding(horizontal = 16.dp, vertical = 8.dp)
-                            .fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(24.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = null,
-                                tint = Color(0xFF2E7D32),
-                                modifier = Modifier.size(40.dp)
-                            )
-                            Text(
-                                text = "Nenhuma pendência encontrada neste filtro!",
-                                style = MaterialTheme.typography.titleSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary
-                            )
+                    EmptyStateCard(
+                        icon = Icons.Default.CheckCircle,
+                        title = "Tudo em dia por aqui",
+                        subtitle = "Nenhuma pendência encontrada neste filtro.",
+                        actionLabel = if (filtroCategoria != "Todas") "Ver todas" else null,
+                        onAction = if (filtroCategoria != "Todas") {
+                            { filtroCategoria = "Todas" }
+                        } else {
+                            null
                         }
-                    }
+                    )
                 }
             }
-
-            item { Spacer(Modifier.height(24.dp)) }
         }
 
-        // Formulário de Novo / Editar Pedido de Material (Molde: EditCarBottomSheet)
         if (mostrarNovoPedido) {
             val pedidoParaSheet = pedidoEmEdicao?.takeIf { it.id.isNotBlank() }
             PedidoMaterialBottomSheet(
@@ -720,7 +610,6 @@ fun PainelObraContent(
             )
         }
 
-        // Formulário de Nova / Editar Tarefa
         if (mostrarFormularioTarefa) {
             EditCarBottomSheet(
                 modifier = Modifier.fillMaxWidth(),
@@ -747,56 +636,37 @@ fun PainelObraContent(
 }
 
 @Composable
-private fun ResumoPendenciaCard(
-    titulo: String,
+private fun MetricaCompacta(
     valor: String,
-    subtitulo: String,
-    icone: ImageVector,
-    corDestaque: Color,
+    rotulo: String,
+    cor: Color,
+    selecionado: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier.clickable { onClick() },
-        elevation = CardDefaults.cardElevation(2.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selecionado) cor.copy(alpha = 0.10f) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp, horizontal = 4.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = valor,
-                    style = MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = corDestaque
-                )
-                Icon(
-                    imageVector = icone,
-                    contentDescription = titulo,
-                    tint = corDestaque
-                )
-            }
-            Text(
-                text = titulo,
-                style = MaterialTheme.typography.labelLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Text(
-                text = subtitulo,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        Text(
+            text = valor,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = cor
+        )
+        Text(
+            text = rotulo,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (selecionado) cor else TextoSecundario,
+            fontWeight = if (selecionado) FontWeight.SemiBold else FontWeight.Normal,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
@@ -804,10 +674,10 @@ private fun ResumoPendenciaCard(
 private fun SecaoHeader(titulo: String) {
     Text(
         text = titulo,
-        style = MaterialTheme.typography.titleSmall,
-        fontWeight = FontWeight.Bold,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp)
+        style = MaterialTheme.typography.labelLarge,
+        fontWeight = FontWeight.SemiBold,
+        color = TextoSecundario,
+        modifier = Modifier.padding(start = 18.dp, end = 16.dp, top = 4.dp)
     )
 }
 
@@ -820,10 +690,10 @@ fun PainelObraScreenPreview() {
             tarefas = TarefaRepository.tarefas,
             pedidos = PedidoMaterialRepository.pedidos,
             ocorrencias = OcorrenciaRepository.ocorrencias,
-            currentUserId = "demo_user_01",
+            currentUserId = "demo",
             currentUserLabel = "Eng. Carlos Mendes",
             onSalvarTarefa = {},
-            onSalvarPedido = { _, concluir -> concluir(null) }
+            onSalvarPedido = { _, done -> done(null) }
         )
     }
 }

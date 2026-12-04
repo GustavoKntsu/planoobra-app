@@ -5,9 +5,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -20,13 +19,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.FilterChip
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,20 +33,31 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.planoobra.components.CleanCard
+import com.example.planoobra.components.EmptyStateCard
+import com.example.planoobra.components.FilterChipRow
+import com.example.planoobra.components.StatusBadge
 import com.example.planoobra.firebase.HistoricoRepository
 import com.example.planoobra.models.EventoHistorico
 import com.example.planoobra.models.tiposEventoHistorico
+import com.example.planoobra.ui.theme.AmareloAviso
 import com.example.planoobra.ui.theme.AzulObra
+import com.example.planoobra.ui.theme.BordaSutil
+import com.example.planoobra.ui.theme.Branco
+import com.example.planoobra.ui.theme.CinzaFundo
 import com.example.planoobra.ui.theme.LaranjaObra
 import com.example.planoobra.ui.theme.PlanoObraTheme
+import com.example.planoobra.ui.theme.TextoSecundario
+import com.example.planoobra.ui.theme.VerdeSucesso
+import com.example.planoobra.ui.theme.VermelhoAlerta
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-// Distância do topo do item até o centro do marcador (20dp de margem + metade dos 14dp)
-private val centroDoMarcador = 27.dp
+private val centroDoMarcador = 25.dp
 
 @Composable
 fun HistoricoScreen(modifier: Modifier = Modifier) {
@@ -60,8 +67,6 @@ fun HistoricoScreen(modifier: Modifier = Modifier) {
     )
 }
 
-// Separada da HistoricoScreen para o @Preview funcionar sem os repositórios
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HistoricoContent(
     eventos: List<EventoHistorico>,
@@ -73,36 +78,35 @@ fun HistoricoContent(
         .filter { filtroTipo == "Todos" || it.tipo == filtroTipo }
         .sortedByDescending { it.dataHora }
 
-    Scaffold(modifier = modifier) { padding ->
+    Scaffold(
+        modifier = modifier,
+        containerColor = CinzaFundo
+    ) { padding ->
         LazyColumn(
-            contentPadding = padding,
+            contentPadding = PaddingValues(
+                top = padding.calculateTopPadding() + 4.dp,
+                bottom = padding.calculateBottomPadding() + 24.dp
+            ),
             modifier = Modifier.fillMaxSize()
         ) {
             item {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    (listOf("Todos") + tiposEventoHistorico).forEach { tipo ->
-                        FilterChip(
-                            selected = filtroTipo == tipo,
-                            onClick = { filtroTipo = tipo },
-                            label = { Text(tipo) }
-                        )
-                    }
-                }
+                FilterChipRow(
+                    options = listOf("Todos") + tiposEventoHistorico,
+                    selected = filtroTipo,
+                    onSelect = { filtroTipo = it },
+                    labelFor = { it }
+                )
+                Spacer(Modifier.height(6.dp))
             }
 
             if (eventosFiltrados.isEmpty()) {
                 item {
-                    MensagemVazia(
-                        texto = if (filtroTipo == "Todos") {
-                            "Nenhum evento registrado."
+                    EmptyStateCard(
+                        icon = Icons.Outlined.History,
+                        title = if (filtroTipo == "Todos") {
+                            "Nenhum evento registrado"
                         } else {
-                            "Nenhum evento do tipo \"$filtroTipo\"."
+                            "Sem eventos do tipo \"$filtroTipo\""
                         }
                     )
                 }
@@ -115,8 +119,6 @@ fun HistoricoContent(
                     )
                 }
             }
-
-            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }
@@ -137,7 +139,7 @@ private fun ItemLinhaDoTempo(
     ) {
         Box(
             modifier = Modifier
-                .width(24.dp)
+                .width(20.dp)
                 .fillMaxHeight(),
             contentAlignment = Alignment.TopCenter
         ) {
@@ -150,31 +152,28 @@ private fun ItemLinhaDoTempo(
                             if (ultimo) Modifier.height(centroDoMarcador)
                             else Modifier.fillMaxHeight()
                         )
-                        .background(Color(0xFFE0E0E0))
+                        .background(BordaSutil)
                 )
             }
             Box(
                 modifier = Modifier
-                    .padding(top = 20.dp)
-                    .size(14.dp)
+                    .padding(top = 19.dp)
+                    .size(12.dp)
                     .background(cor, CircleShape)
-                    .border(2.dp, Color.White, CircleShape)
+                    .border(2.dp, Branco, CircleShape)
             )
         }
-        Spacer(Modifier.width(8.dp))
-        Card(
+        Spacer(Modifier.width(10.dp))
+        CleanCard(
             modifier = Modifier
                 .weight(1f)
-                .padding(vertical = 4.dp),
-            elevation = CardDefaults.cardElevation(2.dp),
-            colors = CardDefaults.cardColors(containerColor = Color.White),
-            shape = RoundedCornerShape(12.dp)
+                .padding(vertical = 4.dp)
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -183,38 +182,30 @@ private fun ItemLinhaDoTempo(
                 ) {
                     Text(
                         text = formatarDataHora(evento.dataHora),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        style = MaterialTheme.typography.labelSmall,
+                        color = TextoSecundario
                     )
-                    Surface(
-                        color = cor.copy(alpha = 0.15f),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = evento.tipo,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.SemiBold,
-                            color = cor,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
+                    StatusBadge(text = evento.tipo, color = cor)
                 }
                 Text(
                     text = evento.acao,
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary
+                    fontWeight = FontWeight.SemiBold,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = AzulObra
                 )
                 if (evento.detalhe.isNotBlank()) {
                     Text(
                         text = evento.detalhe,
-                        style = MaterialTheme.typography.bodyMedium
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
                 Text(
                     text = "por ${evento.autor}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.secondary
+                    style = MaterialTheme.typography.labelSmall,
+                    color = TextoSecundario
                 )
             }
         }
@@ -223,11 +214,11 @@ private fun ItemLinhaDoTempo(
 
 private fun corDoTipoEvento(tipo: String): Color = when (tipo) {
     "Obra" -> AzulObra
-    "Tarefa" -> Color(0xFF2E7D32)
+    "Tarefa" -> VerdeSucesso
     "Material" -> LaranjaObra
-    "Ocorrência" -> Color(0xFFD32F2F)
-    "Equipe" -> Color(0xFF8E6C00)
-    else -> Color.Gray
+    "Ocorrência" -> VermelhoAlerta
+    "Equipe" -> AmareloAviso
+    else -> TextoSecundario
 }
 
 private fun formatarDataHora(millis: Long): String =
