@@ -2,6 +2,7 @@ package com.example.planoobra.data.di
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.example.planoobra.data.FotoStorage
 import com.example.planoobra.data.local.PlanoObraDatabase
 import com.example.planoobra.data.network.ConstrutoraNetworkDataSource
 import com.example.planoobra.data.network.RetrofitConstrutoraNetworkDataSource
@@ -23,6 +24,7 @@ import com.example.planoobra.data.sync.OfflineFirstSyncManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import java.io.File
 
 /**
  * Container de injeção de dependências manual para a camada Offline-First.
@@ -36,6 +38,10 @@ class OfflineFirstContainer private constructor(context: Context) {
 
     val database: PlanoObraDatabase by lazy {
         PlanoObraDatabase.getInstance(appContext)
+    }
+
+    val fotoStorage: FotoStorage by lazy {
+        FotoStorage(File(appContext.filesDir, "fotos"))
     }
 
     val networkDataSource: ConstrutoraNetworkDataSource by lazy {

@@ -1,5 +1,6 @@
 package com.example.planoobra.screens.telasscreens
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -233,6 +234,8 @@ fun MateriaisContent(
                             }
                             Text(
                                 text = obra?.titulo ?: "Obra removida",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.secondary
                             )

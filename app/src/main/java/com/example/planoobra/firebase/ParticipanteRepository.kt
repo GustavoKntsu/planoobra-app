@@ -2,8 +2,8 @@ package com.example.planoobra.firebase
 
 import androidx.compose.runtime.mutableStateListOf
 import com.example.planoobra.models.Participante
-import java.util.UUID
 
+// Só os nomes de exemplo: a equipe é gravada no banco (ver DemoObras)
 object ParticipanteRepository {
     val participantes = mutableStateListOf(
         Participante("João", "Mestre de Obras"),
@@ -13,18 +13,4 @@ object ParticipanteRepository {
         Participante("Marcos Lima", "Serralheiro"),
         Participante("Pedro Alves", "Servente")
     )
-
-    fun salvar(participante: Participante) {
-        val id = participante.id.ifBlank { UUID.randomUUID().toString() }
-        val indice = participantes.indexOfFirst { it.id == id }
-        if (indice == -1) {
-            participantes.add(participante.copy(id = id))
-        } else {
-            participantes[indice] = participante.copy(id = id)
-        }
-    }
-
-    fun excluir(participante: Participante) {
-        participantes.removeAll { it.id == participante.id }
-    }
 }

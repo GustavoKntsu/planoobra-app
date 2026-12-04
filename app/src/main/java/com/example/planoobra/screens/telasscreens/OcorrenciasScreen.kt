@@ -1,5 +1,6 @@
 package com.example.planoobra.screens.telasscreens
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,7 +47,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.planoobra.components.OcorrenciaBottomSheet
-import com.example.planoobra.firebase.FirebaseRepository
 import com.example.planoobra.firebase.OcorrenciaRepository
 import com.example.planoobra.models.Obra
 import com.example.planoobra.models.Ocorrencia
@@ -56,12 +56,14 @@ import com.example.planoobra.ui.theme.PlanoObraTheme
 import kotlinx.coroutines.launch
 
 @Composable
-fun OcorrenciasScreen(modifier: Modifier = Modifier) {
+fun OcorrenciasScreen(obras: List<Obra>, modifier: Modifier = Modifier) {
     val erroCarregamento by OcorrenciaRepository.erroCarregamento
+    // Ocorrências de exemplo voltam à memória ao reabrir o app, mesmo de obra excluída
+    val idsObras = obras.mapTo(HashSet()) { it.id }
 
     OcorrenciasContent(
-        ocorrencias = OcorrenciaRepository.ocorrencias,
-        obras = FirebaseRepository.obras,
+        ocorrencias = OcorrenciaRepository.ocorrencias.filter { it.obraId in idsObras },
+        obras = obras,
         erroCarregamento = erroCarregamento,
         onSalvar = OcorrenciaRepository::salvar,
         onExcluir = OcorrenciaRepository::excluir,
@@ -193,6 +195,8 @@ fun OcorrenciasContent(
                             }
                             Text(
                                 text = obra?.titulo ?: "Obra removida",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.secondary
                             )

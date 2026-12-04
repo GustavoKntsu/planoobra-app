@@ -1,5 +1,6 @@
 package com.example.planoobra.components
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,11 +47,13 @@ fun PedidoMaterialBottomSheet(
     isSaving: Boolean,
     onDismissRequest: () -> Unit,
     onConfirmClick: (PedidoMaterial) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    obraInicial: String? = null
 ) {
-    var obraId by remember(pedido?.id) {
-        mutableStateOf(pedido?.obraId ?: obras.firstOrNull()?.id.orEmpty())
+    var obraEscolhida by remember(pedido?.id) {
+        mutableStateOf(pedido?.obraId ?: obraInicial.orEmpty())
     }
+    val obraId = obraDoFormulario(obraEscolhida, pedido == null, obras)
     var item by remember(pedido?.id) { mutableStateOf(pedido?.item.orEmpty()) }
     var quantidade by remember(pedido?.id) {
         mutableStateOf(pedido?.quantidade?.let(::formatarQuantidade).orEmpty())
@@ -95,7 +98,9 @@ fun PedidoMaterialBottomSheet(
             ) {
                 Text(
                     text = obraSelecionada?.titulo ?: "Selecione a obra",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Icon(Icons.Default.ArrowDropDown, contentDescription = "Selecionar obra")
             }
@@ -105,9 +110,9 @@ fun PedidoMaterialBottomSheet(
             ) {
                 obras.forEach { obra ->
                     DropdownMenuItem(
-                        text = { Text(obra.titulo) },
+                        text = { Text(obra.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         onClick = {
-                            obraId = obra.id
+                            obraEscolhida = obra.id
                             obraMenuExpanded = false
                         }
                     )

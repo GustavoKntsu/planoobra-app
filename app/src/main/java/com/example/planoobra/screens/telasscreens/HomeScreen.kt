@@ -1,5 +1,18 @@
 package com.example.planoobra.screens.telasscreens
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import coil3.compose.AsyncImage
+import com.example.planoobra.obras.ExclusaoObra
+import com.example.planoobra.obras.ObraItem
+import com.example.planoobra.obras.ObrasViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -34,10 +47,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -48,10 +59,7 @@ import androidx.compose.ui.unit.dp
 import com.example.planoobra.auth.AuthViewModel
 import com.example.planoobra.auth.DemoUser
 import com.example.planoobra.components.EditCarBottomSheet
-import com.example.planoobra.components.ObraBottomSheet
-import com.example.planoobra.firebase.FirebaseRepository
 import com.example.planoobra.firebase.TarefaRepository
-import com.example.planoobra.models.Obra
 import com.example.planoobra.models.Tarefa
 // --- FIREBASE COMENTADO PARA MODO DEMONSTRAÇÃO ---
 // import com.google.firebase.auth.FirebaseAuth
@@ -61,45 +69,35 @@ private val statusTarefa = listOf("A fazer", "Em andamento", "Concluída")
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(modifier: Modifier = Modifier) {
-    var mostrarObras by remember { mutableStateOf(false) }
-    var filtroStatus by remember { mutableStateOf("Todas") }
+fun HomeScreen(
+    viewModel: ObrasViewModel,
+    onNovaObra: () -> Unit,
+    onEditarObra: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var mostrarObras by rememberSaveable { mutableStateOf(false) }
+    var filtroStatus by rememberSaveable { mutableStateOf("Todas") }
     var mostrarFormularioTarefa by remember { mutableStateOf(false) }
     var salvandoTarefa by remember { mutableStateOf(false) }
-    var mostrarFormularioObra by remember { mutableStateOf(false) }
     var tarefaEmEdicao by remember { mutableStateOf<Tarefa?>(null) }
     var tarefaParaExcluir by remember { mutableStateOf<Tarefa?>(null) }
 
-    var obraEmEdicao by remember { mutableStateOf<Obra?>(null) }
-    var tituloObra by remember { mutableStateOf("") }
-    var descricaoObra by remember { mutableStateOf("") }
-    var localizacaoObra by remember { mutableStateOf("") }
-    var statusObra by remember { mutableStateOf("Em andamento") }
+    val estado by viewModel.estado.collectAsState()
+    val exclusao by viewModel.exclusao.collectAsState()
+    val aviso by viewModel.aviso.collectAsState()
 
-    // ==========================================
-    // P1 (OFFLINE) - LISTAS LOCAIS COMPARTILHADAS ENTRE AS TELAS
-    // ==========================================
-    val obras = FirebaseRepository.obras
+    val obras = estado.obras.map { it.obra }
+    // Tarefas continuam em memória: o módulo delas ainda não usa o banco
     val tarefas = TarefaRepository.tarefas
     val usuarioAtual = AuthViewModel.currentUser ?: DemoUser()
 
     val snackbarHostState = remember { SnackbarHostState() }
-    val scope = rememberCoroutineScope()
 
-    // ==========================================
-    // P2 (FIREBASE)
-    // ==========================================
-    /*
-    val obras = FirebaseRepository.obras
-    val tarefas = TarefaRepository.tarefas
-    val usuarioAtual = FirebaseAuth.getInstance().currentUser
-    val erroCarregamentoObras by FirebaseRepository.erroCarregamento
-
-    LaunchedEffect(erroCarregamentoObras) {
-        erroCarregamentoObras?.let { snackbarHostState.showSnackbar(it) }
+    LaunchedEffect(aviso ?: estado.erro) {
+        val mensagem = aviso ?: estado.erro ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(mensagem)
+        viewModel.avisoExibido()
     }
-    */
-    // ==========================================
 
     val obrasVisiveis = obras.associateBy { it.id }
     val tarefasFiltradas = tarefas
@@ -113,12 +111,7 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             FloatingActionButton(
                 onClick = {
                     if (mostrarObras) {
-                        obraEmEdicao = null
-                        tituloObra = ""
-                        descricaoObra = ""
-                        localizacaoObra = ""
-                        statusObra = "Em andamento"
-                        mostrarFormularioObra = true
+                        onNovaObra()
                     } else {
                         tarefaEmEdicao = null
                         salvandoTarefa = false
@@ -160,80 +153,29 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 }
             }
 
-            if (mostrarObras) {
-                if (obras.isEmpty()) {
+            if (estado.carregando) {
+                item {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(40.dp),
+                        contentAlignment = Alignment.Center
+                    ) { CircularProgressIndicator() }
+                }
+            } else if (mostrarObras) {
+                if (estado.obras.isEmpty()) {
                     item {
                         MensagemVazia(
                             texto = "Nenhuma obra cadastrada.\nToque no + para começar."
                         )
                     }
                 } else {
-                    items(items = obras, key = { it.id }) { obra ->
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .fillMaxWidth(),
-                            elevation = CardDefaults.cardElevation(2.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(16.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.SpaceBetween
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(
-                                        text = obra.titulo,
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    if (obra.localizacao.isNotBlank()) {
-                                        Text(
-                                            text = "📍 ${obra.localizacao}",
-                                            style = MaterialTheme.typography.bodyMedium
-                                        )
-                                    }
-                                    SuggestionChip(
-                                        onClick = {},
-                                        label = { Text(obra.status) },
-                                        modifier = Modifier.padding(top = 8.dp)
-                                    )
-                                }
-                                Row {
-                                    IconButton(
-                                        onClick = {
-                                            obraEmEdicao = obra
-                                            tituloObra = obra.titulo
-                                            descricaoObra = obra.descricao
-                                            localizacaoObra = obra.localizacao
-                                            statusObra = obra.status
-                                            mostrarFormularioObra = true
-                                        }
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Edit,
-                                            contentDescription = "Editar obra",
-                                            tint = MaterialTheme.colorScheme.primary
-                                        )
-                                    }
-                                    IconButton(
-                                        // P1: Delete local
-                                        onClick = { obras.remove(obra) }
-                                        // P2: onClick = { FirebaseRepository.deleteObra(obra) }
-                                    ) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = "Excluir obra",
-                                            tint = Color.Red
-                                        )
-                                    }
-                                }
-                            }
-                        }
+                    items(items = estado.obras, key = { it.obra.id }) { item ->
+                        ObraCard(
+                            item = item,
+                            onEditar = { onEditarObra(item.obra.id) },
+                            onExcluir = { viewModel.pedirExclusao(item.obra) }
+                        )
                     }
                 }
             } else {
@@ -320,6 +262,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                                 }
                                 Text(
                                     text = obra?.titulo ?: "Sem obra vinculada",
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.secondary
                                 )
@@ -355,7 +299,8 @@ fun HomeScreen(modifier: Modifier = Modifier) {
                 }
             }
 
-            item { Spacer(Modifier.height(8.dp)) }
+            // Espaço para o botão + não cobrir o último item
+            item { Spacer(Modifier.height(80.dp)) }
         }
 
         if (mostrarFormularioTarefa) {
@@ -388,74 +333,11 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             )
         }
 
-        if (mostrarFormularioObra) {
-            ObraBottomSheet(
-                modifier = Modifier.fillMaxWidth(),
-                tituloTela = if (obraEmEdicao == null) "Nova Obra" else "Editar Obra",
-                titulo = tituloObra,
-                onTituloChange = { tituloObra = it },
-                descricao = descricaoObra,
-                onDescricaoChange = { descricaoObra = it },
-                localizacao = localizacaoObra,
-                onLocalizacaoChange = { localizacaoObra = it },
-                status = statusObra,
-                onStatusChange = { statusObra = it },
-                onDismissRequest = {
-                    mostrarFormularioObra = false
-                    obraEmEdicao = null
-                },
-                onConfirmClick = {
-                    // P1: Salvar Obra Local
-                    val obraAtual = obraEmEdicao
-                    if (obraAtual == null) {
-                        obras.add(
-                            Obra(
-                                id = UUID.randomUUID().toString(),
-                                titulo = tituloObra,
-                                descricao = descricaoObra,
-                                localizacao = localizacaoObra,
-                                status = statusObra
-                            )
-                        )
-                    } else {
-                        val idx = obras.indexOf(obraAtual)
-                        if (idx != -1) {
-                            obras[idx] = obraAtual.copy(
-                                titulo = tituloObra,
-                                descricao = descricaoObra,
-                                localizacao = localizacaoObra,
-                                status = statusObra
-                            )
-                        }
-                    }
-                    mostrarFormularioObra = false
-                    obraEmEdicao = null
-
-                    // ==========================================
-                    // P2 (FIREBASE) - Código com firebase para a p2 comentado para usar depois
-                    // ==========================================
-                    /*
-                    val aoConcluir: (String?) -> Unit = { erro ->
-                        if (erro == null) {
-                            mostrarFormularioObra = false
-                            obraEmEdicao = null
-                        } else {
-                            scope.launch { snackbarHostState.showSnackbar(erro) }
-                        }
-                    }
-                    if (obraAtual == null) {
-                        FirebaseRepository.createObra(
-                            Obra(titulo = tituloObra, descricao = descricaoObra, localizacao = localizacaoObra, status = statusObra),
-                            onComplete = aoConcluir
-                        )
-                    } else {
-                        FirebaseRepository.editObra(
-                            obraAtual.copy(titulo = tituloObra, descricao = descricaoObra, localizacao = localizacaoObra, status = statusObra),
-                            onComplete = aoConcluir
-                        )
-                    }
-                    */
-                }
+        exclusao?.let { pedido ->
+            ConfirmarExclusaoObra(
+                pedido = pedido,
+                onConfirmar = viewModel::confirmarExclusao,
+                onCancelar = viewModel::cancelarExclusao
             )
         }
 
@@ -485,6 +367,131 @@ fun HomeScreen(modifier: Modifier = Modifier) {
             )
         }
     }
+}
+
+@Composable
+private fun ObraCard(item: ObraItem, onEditar: () -> Unit, onExcluir: () -> Unit) {
+    val obra = item.obra
+    Card(
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .fillMaxWidth(),
+        elevation = CardDefaults.cardElevation(2.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(116.dp)
+                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+            contentAlignment = Alignment.Center
+        ) {
+            // O ícone fica por baixo e aparece se não houver foto ou se ela não abrir
+            Icon(
+                Icons.Default.Apartment,
+                contentDescription = null,
+                modifier = Modifier.size(40.dp),
+                tint = MaterialTheme.colorScheme.primary
+            )
+            if (item.foto != null) {
+                AsyncImage(
+                    model = item.foto,
+                    contentDescription = "Foto da obra ${obra.titulo}",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = obra.titulo,
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (obra.localizacao.isNotBlank()) {
+                    Text(
+                        text = "📍 ${obra.localizacao}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                FlowRowDeEtiquetas(obra.status, "${item.equipe} na equipe")
+            }
+            IconButton(onClick = onEditar) {
+                Icon(
+                    Icons.Default.Edit,
+                    contentDescription = "Editar obra",
+                    tint = MaterialTheme.colorScheme.primary
+                )
+            }
+            IconButton(onClick = onExcluir) {
+                Icon(Icons.Default.Delete, contentDescription = "Excluir obra", tint = Color.Red)
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun FlowRowDeEtiquetas(vararg textos: String) {
+    FlowRow(
+        modifier = Modifier.padding(top = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        textos.forEach { texto -> SuggestionChip(onClick = {}, label = { Text(texto) }) }
+    }
+}
+
+@Composable
+private fun ConfirmarExclusaoObra(
+    pedido: ExclusaoObra,
+    onConfirmar: () -> Unit,
+    onCancelar: () -> Unit
+) {
+    val vinculos = pedido.vinculos
+    val apagados = listOf(
+        vinculos.pedidos to "pedido(s) de material",
+        vinculos.itensEstoque to "item(ns) de estoque e suas movimentações",
+        vinculos.tarefas to "tarefa(s)",
+        vinculos.ocorrencias to "ocorrência(s)"
+    ).filter { it.first > 0 }
+
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("Excluir obra?") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("A obra \"${pedido.obra.titulo}\" será removida.")
+                if (apagados.isNotEmpty()) {
+                    Text("Também serão apagados:", fontWeight = FontWeight.Bold)
+                    apagados.forEach { (quantidade, nome) -> Text("• $quantidade $nome") }
+                }
+                if (vinculos.funcionarios > 0) {
+                    Text("${vinculos.funcionarios} participante(s) serão desvinculados desta obra, sem serem apagados.")
+                }
+                pedido.erro?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirmar, enabled = !pedido.excluindo) {
+                Text(if (pedido.excluindo) "Excluindo…" else "Excluir", color = Color.Red)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onCancelar, enabled = !pedido.excluindo) { Text("Cancelar") }
+        }
+    )
 }
 
 @Composable

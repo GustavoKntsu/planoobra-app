@@ -1,17 +1,16 @@
 package com.example.planoobra.materiais
 
 import android.app.Application
-import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.planoobra.auth.AuthViewModel
 import com.example.planoobra.components.formatarQuantidade
 import com.example.planoobra.data.DemoMateriais
+import com.example.planoobra.data.DemoObras
 import com.example.planoobra.data.di.OfflineFirstContainer
 import com.example.planoobra.data.local.entity.MaterialEntity
 import com.example.planoobra.data.local.entity.MovimentacaoEstoqueEntity
 import com.example.planoobra.data.mapper.toModel
-import com.example.planoobra.firebase.FirebaseRepository
 import com.example.planoobra.firebase.HistoricoRepository
 import com.example.planoobra.models.MOVIMENTACAO_ENTRADA
 import com.example.planoobra.models.Obra
@@ -23,6 +22,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -43,14 +43,8 @@ class MateriaisViewModel(application: Application) : AndroidViewModel(applicatio
     private val obraRepository = container.obraRepository
     private val erro = MutableStateFlow<String?>(null)
 
-    // Carregada aqui fora: o snapshotFlow só permite leitura e não pode criar a lista
-    private val obrasEmMemoria = FirebaseRepository.obras
-
-    // O módulo de Obras ainda usa a lista em memória; as do Room completam a lista.
-    private val obras = combine(
-        snapshotFlow { obrasEmMemoria.toList() },
-        obraRepository.observarTodas()
-    ) { emMemoria, doRoom -> (emMemoria + doRoom).distinctBy { it.id } }
+    private val obras = obraRepository.observarTodas()
+        .map { lista -> lista.sortedBy { it.titulo.lowercase() } }
 
     val estado: StateFlow<MateriaisUiState> = combine(
         repository.observarEntidades(),
@@ -73,7 +67,9 @@ class MateriaisViewModel(application: Application) : AndroidViewModel(applicatio
     init {
         viewModelScope.launch {
             try {
-                DemoMateriais.gravarSeNecessario(application, repository, ::garantirObraNoRoom)
+                // Antes dos materiais: eles dependem das obras já estarem no banco
+                DemoObras.gravarSeNecessario(application)
+                DemoMateriais.gravarSeNecessario(application, repository) { obraRepository.buscarPorId(it) != null }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -83,7 +79,7 @@ class MateriaisViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun salvarPedido(pedido: PedidoMaterial, concluir: (String?) -> Unit) = executar(concluir) {
-        garantirObraNoRoom(pedido.obraId)
+        exigirObra(pedido.obraId)
         val anterior = estado.value.pedidos.firstOrNull { it.id == pedido.id }
         val ficouAtendido = pedido.status == "Atendido" && anterior?.status != "Atendido"
         // O próprio recebimento troca o status, para nunca haver "Atendido" sem entrada no estoque
@@ -114,7 +110,7 @@ class MateriaisViewModel(application: Application) : AndroidViewModel(applicatio
                     it.unidade.equals(item.unidade, ignoreCase = true)
             }
             require(!repetido) { "Este material já está no estoque desta obra." }
-            garantirObraNoRoom(item.obraId)
+            exigirObra(item.obraId)
             val novo = item.id.isBlank()
             val saldoAtual = estado.value.estoque.firstOrNull { it.id == item.id }?.quantidade ?: 0.0
             val salvo = repository.salvarMaterial(
@@ -172,11 +168,8 @@ class MateriaisViewModel(application: Application) : AndroidViewModel(applicatio
     )
 
     // A tabela de materiais exige que a obra exista no Room (chave estrangeira)
-    private suspend fun garantirObraNoRoom(obraId: String) {
-        if (obraRepository.buscarPorId(obraId) != null) return
-        val obra = obrasEmMemoria.firstOrNull { it.id == obraId }
-            ?: error("A obra deste material não existe mais.")
-        obraRepository.salvar(obra).getOrThrow()
+    private suspend fun exigirObra(obraId: String) {
+        checkNotNull(obraRepository.buscarPorId(obraId)) { "A obra deste material não existe mais." }
     }
 
     private fun responsavel() = AuthViewModel.currentUser?.displayName ?: "Usuário"

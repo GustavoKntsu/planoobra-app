@@ -1,5 +1,6 @@
 package com.example.planoobra.screens.telasscreens
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -78,6 +79,7 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun PainelObraScreen(
+    obras: List<Obra>,
     materiaisViewModel: MateriaisViewModel,
     onAbrirEstoque: () -> Unit,
     modifier: Modifier = Modifier
@@ -85,11 +87,14 @@ fun PainelObraScreen(
     val estadoMateriais by materiaisViewModel.estado.collectAsState()
     val usuarioAtual = AuthViewModel.currentUser ?: DemoUser()
 
+    // Tarefas e ocorrências de exemplo voltam à memória ao reabrir o app, mesmo de obra excluída
+    val idsObras = obras.mapTo(HashSet()) { it.id }
+
     PainelObraContent(
-        obras = FirebaseRepository.obras,
-        tarefas = TarefaRepository.tarefas,
+        obras = obras,
+        tarefas = TarefaRepository.tarefas.filter { it.obraId.isBlank() || it.obraId in idsObras },
         pedidos = estadoMateriais.pedidos,
-        ocorrencias = OcorrenciaRepository.ocorrencias,
+        ocorrencias = OcorrenciaRepository.ocorrencias.filter { it.obraId in idsObras },
         currentUserId = usuarioAtual.uid,
         currentUserLabel = usuarioAtual.displayName,
         onSalvarTarefa = TarefaRepository::salvar,
@@ -115,7 +120,7 @@ fun PainelObraContent(
     estoque: List<MaterialEntity> = emptyList(),
     onAbrirEstoque: () -> Unit = {}
 ) {
-    var obraSelecionadaId by remember { mutableStateOf("TODAS") }
+    var obraEscolhidaId by remember { mutableStateOf("TODAS") }
     var filtroCategoria by remember { mutableStateOf("Todas") }
 
     var mostrarNovoPedido by remember { mutableStateOf(false) }
@@ -129,6 +134,8 @@ fun PainelObraContent(
     val scope = rememberCoroutineScope()
 
     val obrasPorId = obras.associateBy { it.id }
+    // Se a obra filtrada for excluída, o filtro volta para "Todas"
+    val obraSelecionadaId = if (obraEscolhidaId in obrasPorId) obraEscolhidaId else "TODAS"
     val obraAtual = obrasPorId[obraSelecionadaId]
 
     val tarefasDaObra = tarefas.filter {
@@ -182,14 +189,14 @@ fun PainelObraContent(
                     ) {
                         FilterChip(
                             selected = obraSelecionadaId == "TODAS",
-                            onClick = { obraSelecionadaId = "TODAS" },
+                            onClick = { obraEscolhidaId = "TODAS" },
                             label = { Text("Todas (${obras.size})") }
                         )
                         obras.forEach { obra ->
                             FilterChip(
                                 selected = obraSelecionadaId == obra.id,
-                                onClick = { obraSelecionadaId = obra.id },
-                                label = { Text(obra.titulo) }
+                                onClick = { obraEscolhidaId = obra.id },
+                                label = { Text(obra.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             )
                         }
                     }
@@ -219,6 +226,8 @@ fun PainelObraContent(
                             ) {
                                 Text(
                                     text = obraAtual.titulo,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.titleMedium,
                                     fontWeight = FontWeight.Bold,
                                     color = Color.White,
@@ -518,6 +527,8 @@ fun PainelObraContent(
                             }
                             Text(
                                 text = obra?.titulo ?: "Sem obra vinculada",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -583,6 +594,8 @@ fun PainelObraContent(
                             }
                             Text(
                                 text = obra?.titulo ?: "Sem obra vinculada",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -598,6 +611,9 @@ fun PainelObraContent(
                             ) {
                                 Text(
                                     text = "Resp.: ${tarefa.responsavelId.ifBlank { currentUserLabel }}",
+                                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = MaterialTheme.typography.bodySmall
                                 )
                                 if (tarefa.prazo.isNotBlank()) {
@@ -659,6 +675,8 @@ fun PainelObraContent(
                             }
                             Text(
                                 text = "${obra?.titulo ?: "Obra"} • Data: ${ocorrencia.data}",
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.secondary
                             )
@@ -722,6 +740,8 @@ fun PainelObraContent(
                 modifier = Modifier.fillMaxWidth(),
                 pedido = pedidoParaSheet,
                 obras = obras,
+                // Pedido novo já vem com a obra filtrada no Painel
+                obraInicial = pedidoEmEdicao?.obraId,
                 isSaving = salvandoPedido,
                 onDismissRequest = {
                     mostrarNovoPedido = false
@@ -752,6 +772,7 @@ fun PainelObraContent(
                 modifier = Modifier.fillMaxWidth(),
                 tarefa = tarefaEmEdicao,
                 obras = obras,
+                obraInicial = obraAtual?.id,
                 currentUserId = currentUserId,
                 currentUserLabel = currentUserLabel,
                 isSaving = false,
