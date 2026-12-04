@@ -1,5 +1,6 @@
 package com.example.planoobra.screens.telasscreens
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -78,12 +79,14 @@ fun EstoqueContent(
     modifier: Modifier = Modifier
 ) {
     var busca by rememberSaveable { mutableStateOf("") }
-    var obraId by rememberSaveable { mutableStateOf<String?>(null) }
+    var obraEscolhida by rememberSaveable { mutableStateOf<String?>(null) }
     var soBaixo by rememberSaveable { mutableStateOf(false) }
     var criando by remember { mutableStateOf(false) }
     var movimentacao by remember { mutableStateOf<Pair<MaterialEntity, String>?>(null) }
 
     val obrasPorId = obras.associateBy { it.id }
+    val obrasComItens = obras.filter { obra -> itens.any { it.obraId == obra.id } }
+    val obraId = obraEscolhida?.takeIf { id -> obrasComItens.any { it.id == id } }
     val filtrados = itens.filter {
         (obraId == null || it.obraId == obraId) &&
             (!soBaixo || it.estoqueBaixo) &&
@@ -129,10 +132,10 @@ fun EstoqueContent(
                         onClick = { soBaixo = !soBaixo },
                         label = { Text("Estoque baixo (${itens.count { it.estoqueBaixo }})") }
                     )
-                    obras.filter { obra -> itens.any { it.obraId == obra.id } }.forEach { obra ->
+                    obrasComItens.forEach { obra ->
                         FilterChip(
                             selected = obraId == obra.id,
-                            onClick = { obraId = if (obraId == obra.id) null else obra.id },
+                            onClick = { obraEscolhida = if (obraId == obra.id) null else obra.id },
                             label = { Text(obra.titulo) }
                         )
                     }
@@ -159,6 +162,8 @@ fun EstoqueContent(
                     )
                     Text(
                         obrasPorId[item.obraId]?.titulo ?: "Obra removida",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                         style = MaterialTheme.typography.labelLarge,
                         color = MaterialTheme.colorScheme.secondary
                     )
@@ -423,7 +428,13 @@ private fun CartaoMovimentacao(
             )
         }
         obraTitulo?.let {
-            Text(it, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.secondary)
+            Text(
+                it,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.secondary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
         }
         if (mov.observacao.isNotBlank()) {
             Text(mov.observacao, style = MaterialTheme.typography.bodyMedium)

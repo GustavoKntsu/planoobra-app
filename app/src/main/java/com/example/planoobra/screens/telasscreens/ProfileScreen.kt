@@ -1,5 +1,6 @@
 package com.example.planoobra.screens.telasscreens
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -77,15 +78,17 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun ProfileScreen(
+    obras: List<Obra>,
     totalPedidos: Int,
     onLogout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val usuario = AuthViewModel.currentUser ?: DemoUser()
-    val obras = FirebaseRepository.obras
-    val tarefasConcluidas = TarefaRepository.tarefas.count { it.status == "Concluída" }
-    val totalTarefas = TarefaRepository.tarefas.size
-    val totalOcorrencias = OcorrenciaRepository.ocorrencias.size
+    val idsObras = obras.mapTo(HashSet()) { it.id }
+    val tarefas = TarefaRepository.tarefas.filter { it.obraId.isBlank() || it.obraId in idsObras }
+    val tarefasConcluidas = tarefas.count { it.status == "Concluída" }
+    val totalTarefas = tarefas.size
+    val totalOcorrencias = OcorrenciaRepository.ocorrencias.count { it.obraId in idsObras }
 
     ProfileContent(
         usuario = usuario,
@@ -333,6 +336,8 @@ fun ProfileContent(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
                                         text = obra.titulo,
+                                        maxLines = 2,
+                                        overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.bodyLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         color = MaterialTheme.colorScheme.primary
@@ -340,6 +345,8 @@ fun ProfileContent(
                                     if (obra.localizacao.isNotBlank()) {
                                         Text(
                                             text = "📍 ${obra.localizacao}",
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant
                                         )

@@ -42,3 +42,10 @@ object DetalheEstoque {
     const val ROUTE = "estoque/{$ARG_ID}"
     fun rota(itemId: String) = "estoque/$itemId"
 }
+
+object FormularioObra {
+    const val ARG_ID = "obraId"
+    const val ARG_NOVA = "nova"
+    const val ROUTE = "obra/{$ARG_ID}/{$ARG_NOVA}"
+    fun rota(obraId: String, nova: Boolean) = "obra/$obraId/$nova"
+}

@@ -1,5 +1,6 @@
 package com.example.planoobra.components
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -46,7 +47,8 @@ fun ItemEstoqueBottomSheet(
     onDismissRequest: () -> Unit,
     onConfirmar: (MaterialEntity, Double, (String?) -> Unit) -> Unit
 ) {
-    var obraId by remember { mutableStateOf(item?.obraId ?: obras.firstOrNull()?.id.orEmpty()) }
+    var obraEscolhida by remember { mutableStateOf(item?.obraId.orEmpty()) }
+    val obraId = obraDoFormulario(obraEscolhida, item == null, obras)
     var nome by remember { mutableStateOf(item?.item.orEmpty()) }
     var unidade by remember { mutableStateOf(item?.unidade.orEmpty()) }
     var saldo by remember { mutableStateOf("") }
@@ -90,16 +92,18 @@ fun ItemEstoqueBottomSheet(
             ) {
                 Text(
                     obras.firstOrNull { it.id == obraId }?.titulo ?: "Selecione a obra",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Icon(Icons.Default.ArrowDropDown, contentDescription = "Selecionar obra")
             }
             DropdownMenu(expanded = menuAberto, onDismissRequest = { menuAberto = false }) {
                 obras.forEach { obra ->
                     DropdownMenuItem(
-                        text = { Text(obra.titulo) },
+                        text = { Text(obra.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         onClick = {
-                            obraId = obra.id
+                            obraEscolhida = obra.id
                             menuAberto = false
                         }
                     )

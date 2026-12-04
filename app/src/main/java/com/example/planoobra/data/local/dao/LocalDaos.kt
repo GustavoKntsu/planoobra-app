@@ -1,5 +1,8 @@
 package com.example.planoobra.data.local.dao
 
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import com.example.planoobra.data.local.entity.ObraFuncionarioEntity
 import androidx.room.Dao
 import androidx.room.Query
 import androidx.room.Upsert
@@ -8,6 +11,7 @@ import com.example.planoobra.data.local.entity.FuncionarioEntity
 import com.example.planoobra.data.local.entity.MaterialEntity
 import com.example.planoobra.data.local.entity.MovimentacaoEstoqueEntity
 import com.example.planoobra.data.local.entity.ObraEntity
+import com.example.planoobra.data.local.entity.ObraFotoEntity
 import com.example.planoobra.data.local.entity.OcorrenciaEntity
 import com.example.planoobra.data.local.entity.SyncOperationEntity
 import com.example.planoobra.data.local.entity.TarefaEntity
@@ -191,4 +195,34 @@ interface SyncOperationDao {
 
     @Query("DELETE FROM fila_sincronizacao")
     suspend fun limparTudo()
+}
+
+@Dao
+interface ObraFotoDao {
+    @Query("SELECT * FROM obra_fotos")
+    fun observarTodas(): Flow<List<ObraFotoEntity>>
+
+    @Query("SELECT * FROM obra_fotos WHERE obra_id = :obraId")
+    suspend fun buscarPorObra(obraId: String): ObraFotoEntity?
+
+    @Upsert
+    suspend fun salvar(foto: ObraFotoEntity)
+
+    @Query("DELETE FROM obra_fotos WHERE obra_id = :obraId")
+    suspend fun excluirPorObra(obraId: String)
+}
+
+@Dao
+interface ObraFuncionarioDao {
+    @Query("SELECT * FROM obra_funcionarios")
+    fun observarTodos(): Flow<List<ObraFuncionarioEntity>>
+
+    @Query("SELECT * FROM obra_funcionarios")
+    suspend fun listarTodos(): List<ObraFuncionarioEntity>
+
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
+    suspend fun inserir(vinculo: ObraFuncionarioEntity)
+
+    @Query("DELETE FROM obra_funcionarios WHERE obra_id = :obraId AND funcionario_id = :funcionarioId")
+    suspend fun excluir(obraId: String, funcionarioId: String)
 }

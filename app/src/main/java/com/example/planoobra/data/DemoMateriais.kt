@@ -28,21 +28,20 @@ object DemoMateriais {
     suspend fun gravarSeNecessario(
         context: Context,
         repository: MaterialRepository,
-        garantirObra: suspend (String) -> Unit
+        obraExiste: suspend (String) -> Boolean
     ) {
         val prefs = context.getSharedPreferences("planoobra", Context.MODE_PRIVATE)
         if (ApiConfig.isConfigured || prefs.getBoolean(CHAVE, false)) return
 
         if (repository.observarEntidades().first().isEmpty()) {
-            PedidoMaterialRepository.pedidos.toList().forEach { pedido ->
-                garantirObra(pedido.obraId)
+            // Exemplos de uma obra que o usuário excluiu ficam de fora, sem recriá-la
+            PedidoMaterialRepository.pedidos.filter { obraExiste(it.obraId) }.forEach { pedido ->
                 repository.salvarPedido(pedido).getOrThrow()
                 if (pedido.status == "Atendido") {
                     repository.receberPedido(pedido.id, "Eng. Carlos Mendes").getOrThrow()
                 }
             }
-            itens.forEach { item ->
-                garantirObra(item.obraId)
+            itens.filter { obraExiste(it.obraId) }.forEach { item ->
                 repository.salvarMaterial(item.copy(quantidade = 0.0)).getOrThrow()
                 if (item.quantidade > 0) {
                     repository.registrarMovimentacao(

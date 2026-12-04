@@ -179,3 +179,49 @@ data class SyncOperationEntity(
     val tentativas: Int = 0,
     @ColumnInfo(name = "ultimo_erro") val ultimoErro: String? = null
 )
+
+/**
+ * Foto de uma obra. Fica numa tabela própria, só local: assim os dados de obras vindos da
+ * nuvem não apagam a foto. [arquivo] é apenas o nome do arquivo guardado pelo app.
+ */
+@Entity(
+    tableName = "obra_fotos",
+    foreignKeys = [
+        ForeignKey(
+            entity = ObraEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["obra_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ]
+)
+data class ObraFotoEntity(
+    @PrimaryKey @ColumnInfo(name = "obra_id") val obraId: String,
+    val arquivo: String,
+    @ColumnInfo(name = "atualizado_em") val atualizadoEm: Long = System.currentTimeMillis()
+)
+
+/** Vínculo entre participante e obra: cada um pode estar em várias obras. Ainda não sincroniza. */
+@Entity(
+    tableName = "obra_funcionarios",
+    primaryKeys = ["obra_id", "funcionario_id"],
+    indices = [Index("funcionario_id")],
+    foreignKeys = [
+        ForeignKey(
+            entity = ObraEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["obra_id"],
+            onDelete = ForeignKey.CASCADE
+        ),
+        ForeignKey(
+            entity = FuncionarioEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["funcionario_id"],
+            onDelete = ForeignKey.CASCADE
+        )
+    ]
+)
+data class ObraFuncionarioEntity(
+    @ColumnInfo(name = "obra_id") val obraId: String,
+    @ColumnInfo(name = "funcionario_id") val funcionarioId: String
+)

@@ -1,5 +1,6 @@
 package com.example.planoobra.components
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -49,20 +50,19 @@ fun EditCarBottomSheet(
     isSaving: Boolean,
     onDismissRequest: () -> Unit,
     onConfirmClick: (Tarefa) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    obraInicial: String? = null
 ) {
     var titulo by remember(tarefa?.id) { mutableStateOf(tarefa?.titulo.orEmpty()) }
     var descricao by remember(tarefa?.id) { mutableStateOf(tarefa?.descricao.orEmpty()) }
-    var obraId by remember(tarefa?.id) {
-        mutableStateOf(tarefa?.obraId ?: obras.firstOrNull()?.id.orEmpty())
+    var obraEscolhida by remember(tarefa?.id) {
+        mutableStateOf(tarefa?.obraId ?: obraInicial.orEmpty())
     }
     var prazo by remember(tarefa?.id) { mutableStateOf(tarefa?.prazo.orEmpty()) }
     var status by remember(tarefa?.id) { mutableStateOf(tarefa?.status ?: statusTarefa.first()) }
     var obraMenuExpanded by remember { mutableStateOf(false) }
 
-    val obraIdSelecionada = obraId.ifBlank {
-        if (tarefa == null) obras.firstOrNull()?.id.orEmpty() else ""
-    }
+    val obraIdSelecionada = obraDoFormulario(obraEscolhida, tarefa == null, obras)
     val obraSelecionada = obras.firstOrNull { it.id == obraIdSelecionada }
     val prazoValido = prazo.isBlank() || isPrazoValido(prazo)
     val obraIdValido = obraIdSelecionada.isBlank() || obras.any { it.id == obraIdSelecionada }
@@ -102,10 +102,10 @@ fun EditCarBottomSheet(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text(
-                    text = obraSelecionada?.titulo
-                        ?: tarefa?.obraId?.takeIf { it.isNotBlank() }
-                        ?: "Selecione a obra",
-                    modifier = Modifier.weight(1f)
+                    text = obraSelecionada?.titulo ?: "Selecione a obra",
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Icon(Icons.Default.ArrowDropDown, contentDescription = "Selecionar obra")
             }
@@ -115,9 +115,9 @@ fun EditCarBottomSheet(
             ) {
                 obras.forEach { obra ->
                     DropdownMenuItem(
-                        text = { Text(obra.titulo) },
+                        text = { Text(obra.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         onClick = {
-                            obraId = obra.id
+                            obraEscolhida = obra.id
                             obraMenuExpanded = false
                         }
                     )

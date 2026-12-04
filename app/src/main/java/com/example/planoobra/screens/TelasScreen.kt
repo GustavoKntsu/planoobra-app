@@ -35,18 +35,23 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import com.example.planoobra.funcionarios.FuncionariosViewModel
 import com.example.planoobra.materiais.MateriaisViewModel
 import com.example.planoobra.models.estoqueBaixo
 import com.example.planoobra.navigation.Aba
 import com.example.planoobra.navigation.DetalheEstoque
+import com.example.planoobra.navigation.FormularioObra
+import com.example.planoobra.obras.ObrasViewModel
 import com.example.planoobra.screens.telasscreens.DetalheEstoqueScreen
 import com.example.planoobra.screens.telasscreens.HistoricoScreen
 import com.example.planoobra.screens.telasscreens.HomeScreen
 import com.example.planoobra.screens.telasscreens.MateriaisScreen
+import com.example.planoobra.screens.telasscreens.ObraFormScreen
 import com.example.planoobra.screens.telasscreens.OcorrenciasScreen
 import com.example.planoobra.screens.telasscreens.PainelObraScreen
 import com.example.planoobra.screens.telasscreens.ParticipantesScreen
 import com.example.planoobra.screens.telasscreens.ProfileScreen
+import java.util.UUID
 
 private const val ABA_ESTOQUE = 1
 
@@ -54,15 +59,21 @@ private const val ABA_ESTOQUE = 1
 @OptIn(ExperimentalMaterial3Api::class)
 fun TelasScreen(
     onLogout: () -> Unit = {},
-    materiaisViewModel: MateriaisViewModel = viewModel()
+    materiaisViewModel: MateriaisViewModel = viewModel(),
+    obrasViewModel: ObrasViewModel = viewModel(),
+    funcionariosViewModel: FuncionariosViewModel = viewModel()
 ) {
     val nav = rememberNavController()
     val entrada by nav.currentBackStackEntryAsState()
     val rota = entrada?.destination?.route
     val noDetalhe = rota == DetalheEstoque.ROUTE
+    // A página da obra tem as próprias barras
+    val naPaginaDaObra = rota == FormularioObra.ROUTE
     val abaAtual = if (noDetalhe) Aba.Materiais else Aba.entries.firstOrNull { it.route == rota } ?: Aba.Painel
 
     val estadoMateriais by materiaisViewModel.estado.collectAsState()
+    val estadoObras by obrasViewModel.estado.collectAsState()
+    val obras = remember(estadoObras.obras) { estadoObras.obras.map { it.obra } }
     val itensBaixos = estadoMateriais.estoque.count { it.estoqueBaixo }
     var abaMateriais by rememberSaveable { mutableIntStateOf(0) }
     var mostrarMais by remember { mutableStateOf(false) }
@@ -70,7 +81,7 @@ fun TelasScreen(
     Scaffold(
         modifier = Modifier.fillMaxSize(),
         topBar = {
-            TopAppBar(
+            if (!naPaginaDaObra) TopAppBar(
                 title = { Text(if (noDetalhe) "Item do estoque" else abaAtual.titulo) },
                 navigationIcon = {
                     if (noDetalhe) {
@@ -89,7 +100,7 @@ fun TelasScreen(
             )
         },
         bottomBar = {
-            NavigationBar {
+            if (!naPaginaDaObra) NavigationBar {
                 Aba.entries.filter { it.naBarra }.forEach { aba ->
                     NavigationBarItem(
                         selected = aba == abaAtual,
@@ -126,6 +137,7 @@ fun TelasScreen(
         ) {
             composable(Aba.Painel.route) {
                 PainelObraScreen(
+                    obras = obras,
                     materiaisViewModel = materiaisViewModel,
                     onAbrirEstoque = {
                         abaMateriais = ABA_ESTOQUE
@@ -133,7 +145,26 @@ fun TelasScreen(
                     }
                 )
             }
-            composable(Aba.Inicio.route) { HomeScreen() }
+            composable(Aba.Inicio.route) {
+                fun abrirObra(id: String, nova: Boolean) {
+                    obrasViewModel.limparSalvamento()
+                    nav.navigate(FormularioObra.rota(id, nova)) { launchSingleTop = true }
+                }
+                HomeScreen(
+                    viewModel = obrasViewModel,
+                    onNovaObra = { abrirObra("obra_${UUID.randomUUID()}", true) },
+                    onEditarObra = { abrirObra(it, false) }
+                )
+            }
+            composable(FormularioObra.ROUTE) { destino ->
+                ObraFormScreen(
+                    obraId = destino.arguments?.getString(FormularioObra.ARG_ID).orEmpty(),
+                    nova = destino.arguments?.getString(FormularioObra.ARG_NOVA).toBoolean(),
+                    obrasViewModel = obrasViewModel,
+                    funcionariosViewModel = funcionariosViewModel,
+                    onFechar = { nav.popBackStack(Aba.Inicio.route, inclusive = false) }
+                )
+            }
             composable(Aba.Materiais.route) {
                 MateriaisScreen(
                     viewModel = materiaisViewModel,
@@ -151,11 +182,15 @@ fun TelasScreen(
                     onVoltar = { nav.popBackStack(Aba.Materiais.route, inclusive = false) }
                 )
             }
-            composable(Aba.Equipe.route) { ParticipantesScreen() }
-            composable(Aba.Ocorrencias.route) { OcorrenciasScreen() }
+            composable(Aba.Equipe.route) { ParticipantesScreen(viewModel = funcionariosViewModel) }
+            composable(Aba.Ocorrencias.route) { OcorrenciasScreen(obras = obras) }
             composable(Aba.Historico.route) { HistoricoScreen() }
             composable(Aba.Perfil.route) {
-                ProfileScreen(totalPedidos = estadoMateriais.pedidos.size, onLogout = onLogout)
+                ProfileScreen(
+                    obras = obras,
+                    totalPedidos = estadoMateriais.pedidos.size,
+                    onLogout = onLogout
+                )
             }
         }
     }

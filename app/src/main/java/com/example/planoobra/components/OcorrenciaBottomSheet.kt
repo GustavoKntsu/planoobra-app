@@ -1,5 +1,6 @@
 package com.example.planoobra.components
 
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -47,9 +48,10 @@ fun OcorrenciaBottomSheet(
     onConfirmClick: (Ocorrencia) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    var obraId by remember(ocorrencia?.id) {
-        mutableStateOf(ocorrencia?.obraId ?: obras.firstOrNull()?.id.orEmpty())
+    var obraEscolhida by remember(ocorrencia?.id) {
+        mutableStateOf(ocorrencia?.obraId.orEmpty())
     }
+    val obraId = obraDoFormulario(obraEscolhida, ocorrencia == null, obras)
     var trabalhador by remember(ocorrencia?.id) {
         mutableStateOf(ocorrencia?.trabalhadorNome.orEmpty())
     }
@@ -96,7 +98,9 @@ fun OcorrenciaBottomSheet(
             ) {
                 Text(
                     text = obraSelecionada?.titulo ?: "Selecione a obra",
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
                 Icon(Icons.Default.ArrowDropDown, contentDescription = "Selecionar obra")
             }
@@ -106,9 +110,9 @@ fun OcorrenciaBottomSheet(
             ) {
                 obras.forEach { obra ->
                     DropdownMenuItem(
-                        text = { Text(obra.titulo) },
+                        text = { Text(obra.titulo, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                         onClick = {
-                            obraId = obra.id
+                            obraEscolhida = obra.id
                             obraMenuExpanded = false
                         }
                     )
