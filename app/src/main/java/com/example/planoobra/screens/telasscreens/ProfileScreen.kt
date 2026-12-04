@@ -68,7 +68,6 @@ import com.example.planoobra.R
 import com.example.planoobra.auth.AuthViewModel
 import com.example.planoobra.auth.DemoUser
 import com.example.planoobra.firebase.FirebaseRepository
-import com.example.planoobra.firebase.OcorrenciaRepository
 import com.example.planoobra.firebase.TarefaRepository
 import com.example.planoobra.models.Obra
 import com.example.planoobra.ui.theme.AzulObra
@@ -80,6 +79,7 @@ import kotlinx.coroutines.launch
 fun ProfileScreen(
     obras: List<Obra>,
     totalPedidos: Int,
+    totalOcorrencias: Int,
     onLogout: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
@@ -88,7 +88,6 @@ fun ProfileScreen(
     val tarefas = TarefaRepository.tarefas.filter { it.obraId.isBlank() || it.obraId in idsObras }
     val tarefasConcluidas = tarefas.count { it.status == "Concluída" }
     val totalTarefas = tarefas.size
-    val totalOcorrencias = OcorrenciaRepository.ocorrencias.count { it.obraId in idsObras }
 
     ProfileContent(
         usuario = usuario,

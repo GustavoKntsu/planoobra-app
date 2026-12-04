@@ -9,7 +9,6 @@ import com.example.planoobra.data.DemoObras
 import com.example.planoobra.data.di.OfflineFirstContainer
 import com.example.planoobra.firebase.HistoricoRepository
 import com.example.planoobra.funcionarios.VinculosEquipe
-import com.example.planoobra.firebase.OcorrenciaRepository
 import com.example.planoobra.firebase.TarefaRepository
 import com.example.planoobra.models.Obra
 import kotlinx.coroutines.CancellationException
@@ -60,6 +59,7 @@ class ObrasViewModel(application: Application) : AndroidViewModel(application) {
             container.funcionarioRepository
         ),
         materialRepository = container.materialRepository,
+        ocorrenciaRepository = container.ocorrenciaRepository,
         fotoDao = container.database.obraFotoDao(),
         fotoStorage = fotoStorage,
         pendencias = PendenciasDasListas
@@ -200,12 +200,7 @@ class ObrasViewModel(application: Application) : AndroidViewModel(application) {
 private object PendenciasDasListas : PendenciasEmMemoria {
     override fun contarTarefas(obraId: String) = TarefaRepository.tarefas.count { it.obraId == obraId }
 
-    override fun contarOcorrencias(obraId: String) =
-        OcorrenciaRepository.ocorrencias.count { it.obraId == obraId }
-
     override fun remover(obraId: String) {
         TarefaRepository.tarefas.filter { it.obraId == obraId }.forEach(TarefaRepository::excluir)
-        OcorrenciaRepository.ocorrencias.filter { it.obraId == obraId }
-            .forEach { OcorrenciaRepository.excluir(it) }
     }
 }

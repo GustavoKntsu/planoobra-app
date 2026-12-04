@@ -42,6 +42,7 @@ import com.example.planoobra.navigation.Aba
 import com.example.planoobra.navigation.DetalheEstoque
 import com.example.planoobra.navigation.FormularioObra
 import com.example.planoobra.obras.ObrasViewModel
+import com.example.planoobra.ocorrencias.OcorrenciasViewModel
 import com.example.planoobra.screens.telasscreens.DetalheEstoqueScreen
 import com.example.planoobra.screens.telasscreens.HistoricoScreen
 import com.example.planoobra.screens.telasscreens.HomeScreen
@@ -61,7 +62,8 @@ fun TelasScreen(
     onLogout: () -> Unit = {},
     materiaisViewModel: MateriaisViewModel = viewModel(),
     obrasViewModel: ObrasViewModel = viewModel(),
-    funcionariosViewModel: FuncionariosViewModel = viewModel()
+    funcionariosViewModel: FuncionariosViewModel = viewModel(),
+    ocorrenciasViewModel: OcorrenciasViewModel = viewModel()
 ) {
     val nav = rememberNavController()
     val entrada by nav.currentBackStackEntryAsState()
@@ -73,6 +75,7 @@ fun TelasScreen(
 
     val estadoMateriais by materiaisViewModel.estado.collectAsState()
     val estadoObras by obrasViewModel.estado.collectAsState()
+    val estadoOcorrencias by ocorrenciasViewModel.estado.collectAsState()
     val obras = remember(estadoObras.obras) { estadoObras.obras.map { it.obra } }
     val itensBaixos = estadoMateriais.estoque.count { it.estoqueBaixo }
     var abaMateriais by rememberSaveable { mutableIntStateOf(0) }
@@ -139,6 +142,7 @@ fun TelasScreen(
                 PainelObraScreen(
                     obras = obras,
                     materiaisViewModel = materiaisViewModel,
+                    ocorrencias = estadoOcorrencias.ocorrencias,
                     onAbrirEstoque = {
                         abaMateriais = ABA_ESTOQUE
                         nav.irPara(Aba.Materiais, restaurar = false)
@@ -183,12 +187,16 @@ fun TelasScreen(
                 )
             }
             composable(Aba.Equipe.route) { ParticipantesScreen(viewModel = funcionariosViewModel) }
-            composable(Aba.Ocorrencias.route) { OcorrenciasScreen(obras = obras) }
+            composable(Aba.Ocorrencias.route) {
+                OcorrenciasScreen(obras = obras, viewModel = ocorrenciasViewModel)
+            }
             composable(Aba.Historico.route) { HistoricoScreen() }
             composable(Aba.Perfil.route) {
+                val idsObras = obras.mapTo(HashSet()) { it.id }
                 ProfileScreen(
                     obras = obras,
                     totalPedidos = estadoMateriais.pedidos.size,
+                    totalOcorrencias = estadoOcorrencias.ocorrencias.count { it.obraId in idsObras },
                     onLogout = onLogout
                 )
             }

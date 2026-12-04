@@ -3,6 +3,7 @@ package com.example.planoobra.data
 import com.example.planoobra.data.local.entity.MaterialEntity
 import com.example.planoobra.data.local.entity.MovimentacaoEstoqueEntity
 import com.example.planoobra.data.network.dto.ObraDto
+import com.example.planoobra.data.network.dto.OcorrenciaDto
 import com.example.planoobra.data.repository.OfflineFirstFuncionarioRepository
 import com.example.planoobra.data.repository.OfflineFirstHistoricoRepository
 import com.example.planoobra.data.repository.OfflineFirstMaterialRepository
@@ -12,6 +13,7 @@ import com.example.planoobra.data.repository.OfflineFirstTarefaRepository
 import com.example.planoobra.data.sync.OfflineFirstSyncManager
 import com.example.planoobra.data.sync.SyncStatus
 import com.example.planoobra.models.Obra
+import com.example.planoobra.models.Ocorrencia
 import com.example.planoobra.models.PedidoMaterial
 import com.example.planoobra.models.STATUS_EM_ESTOQUE
 import com.example.planoobra.models.Tarefa
@@ -104,10 +106,12 @@ class OfflineFirstArchitectureTest {
             network = network,
             obraDao = obraDao,
             materialDao = materialDao,
+            ocorrenciaDao = ocorrenciaDao,
             syncDao = syncDao,
             obraRepo = obraRepo,
             matRepo = matRepo,
             tarefaRepo = tarefaRepo,
+            ocorrenciaRepo = ocorrenciaRepo,
             syncManager = syncManager
         )
     }
@@ -325,6 +329,49 @@ class OfflineFirstArchitectureTest {
     }
 
     @Test
+    fun ocorrenciaOffline_sincronizaComNuvemEExcluiNosDoisBancos() = runBlocking {
+        val env = criarAmbiente(inicialOnline = false)
+
+        env.obraRepo.salvar(Obra(id = "obra_1", titulo = "Torre A"))
+        env.ocorrenciaRepo.salvar(
+            Ocorrencia(
+                id = "oc_local",
+                obraId = "obra_1",
+                trabalhadorNome = "João Batista",
+                data = "04/12/2026",
+                tipo = "Falta",
+                observacao = "Sem justificativa"
+            )
+        )
+        env.network.ocorrenciasRemotas["oc_remota"] = OcorrenciaDto(
+            id = "oc_remota",
+            obraId = "obra_1",
+            trabalhadorNome = "Marcos Lima",
+            data = "04/12/2026",
+            tipo = "Atraso",
+            atualizadoEm = 5000L
+        )
+
+        assertEquals(1, env.ocorrenciaRepo.observarTodas().first().size)
+        assertTrue(env.network.ocorrenciasRemotas["oc_local"] == null)
+
+        env.connectivity.setOnline(true)
+        val syncResult = env.syncManager.sincronizarTudo()
+
+        assertTrue(syncResult.isSuccess)
+        assertEquals("João Batista", env.network.ocorrenciasRemotas["oc_local"]?.trabalhadorNome)
+        assertEquals("Marcos Lima", env.ocorrenciaDao.buscarPorId("oc_remota")?.trabalhadorNome)
+        assertEquals(
+            listOf("OBRA:obra_1", "OCORRENCIA:oc_local"),
+            env.network.ordemChamadas
+        )
+
+        env.ocorrenciaRepo.excluir("oc_local").getOrThrow()
+        assertEquals(null, env.ocorrenciaDao.buscarPorId("oc_local"))
+        assertEquals(null, env.network.ocorrenciasRemotas["oc_local"])
+    }
+
+    @Test
     fun lerQuantidade_aceitaVirgulaERejeitaTextoInvalido() {
         assertEquals(2.5, lerQuantidade("2,5")!!, 0.0)
         assertEquals(null, lerQuantidade("NaN"))
@@ -336,10 +383,12 @@ class OfflineFirstArchitectureTest {
         val network: FakeConstrutoraNetworkDataSource,
         val obraDao: FakeObraDao,
         val materialDao: FakeMaterialDao,
+        val ocorrenciaDao: FakeOcorrenciaDao,
         val syncDao: FakeSyncOperationDao,
         val obraRepo: OfflineFirstObraRepository,
         val matRepo: OfflineFirstMaterialRepository,
         val tarefaRepo: OfflineFirstTarefaRepository,
+        val ocorrenciaRepo: OfflineFirstOcorrenciaRepository,
         val syncManager: OfflineFirstSyncManager
     )
 }

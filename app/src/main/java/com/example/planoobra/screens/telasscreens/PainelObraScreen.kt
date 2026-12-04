@@ -60,7 +60,6 @@ import com.example.planoobra.components.EditCarBottomSheet
 import com.example.planoobra.components.PedidoMaterialBottomSheet
 import com.example.planoobra.components.formatarQuantidade
 import com.example.planoobra.firebase.FirebaseRepository
-import com.example.planoobra.firebase.OcorrenciaRepository
 import com.example.planoobra.firebase.PedidoMaterialRepository
 import com.example.planoobra.data.local.entity.MaterialEntity
 import com.example.planoobra.materiais.MateriaisViewModel
@@ -81,20 +80,20 @@ import kotlinx.coroutines.launch
 fun PainelObraScreen(
     obras: List<Obra>,
     materiaisViewModel: MateriaisViewModel,
+    ocorrencias: List<Ocorrencia>,
     onAbrirEstoque: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val estadoMateriais by materiaisViewModel.estado.collectAsState()
     val usuarioAtual = AuthViewModel.currentUser ?: DemoUser()
 
-    // Tarefas e ocorrências de exemplo voltam à memória ao reabrir o app, mesmo de obra excluída
     val idsObras = obras.mapTo(HashSet()) { it.id }
 
     PainelObraContent(
         obras = obras,
         tarefas = TarefaRepository.tarefas.filter { it.obraId.isBlank() || it.obraId in idsObras },
         pedidos = estadoMateriais.pedidos,
-        ocorrencias = OcorrenciaRepository.ocorrencias.filter { it.obraId in idsObras },
+        ocorrencias = ocorrencias.filter { it.obraId in idsObras },
         currentUserId = usuarioAtual.uid,
         currentUserLabel = usuarioAtual.displayName,
         onSalvarTarefa = TarefaRepository::salvar,
@@ -866,7 +865,9 @@ fun PainelObraScreenPreview() {
             obras = FirebaseRepository.obras,
             tarefas = TarefaRepository.tarefas,
             pedidos = PedidoMaterialRepository.pedidos,
-            ocorrencias = OcorrenciaRepository.ocorrencias,
+            ocorrencias = listOf(
+                Ocorrencia("oc_1", "obra_1", "João Batista", "04/12/2026", "Atraso", "")
+            ),
             currentUserId = "demo_user_01",
             currentUserLabel = "Eng. Carlos Mendes",
             onSalvarTarefa = {},

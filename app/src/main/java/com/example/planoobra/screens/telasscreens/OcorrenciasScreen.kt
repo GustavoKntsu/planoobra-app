@@ -2,6 +2,7 @@ package com.example.planoobra.screens.telasscreens
 
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -21,6 +22,7 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -35,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,26 +50,35 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.planoobra.components.OcorrenciaBottomSheet
-import com.example.planoobra.firebase.OcorrenciaRepository
 import com.example.planoobra.models.Obra
 import com.example.planoobra.models.Ocorrencia
 import com.example.planoobra.models.tiposOcorrencia
+import com.example.planoobra.ocorrencias.OcorrenciasViewModel
 import com.example.planoobra.ui.theme.LaranjaObra
 import com.example.planoobra.ui.theme.PlanoObraTheme
 import kotlinx.coroutines.launch
 
 @Composable
-fun OcorrenciasScreen(obras: List<Obra>, modifier: Modifier = Modifier) {
-    val erroCarregamento by OcorrenciaRepository.erroCarregamento
-    // Ocorrências de exemplo voltam à memória ao reabrir o app, mesmo de obra excluída
+fun OcorrenciasScreen(
+    obras: List<Obra>,
+    viewModel: OcorrenciasViewModel,
+    modifier: Modifier = Modifier
+) {
+    val estado by viewModel.estado.collectAsState()
+    if (estado.carregando) {
+        Box(modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+            CircularProgressIndicator()
+        }
+        return
+    }
     val idsObras = obras.mapTo(HashSet()) { it.id }
 
     OcorrenciasContent(
-        ocorrencias = OcorrenciaRepository.ocorrencias.filter { it.obraId in idsObras },
+        ocorrencias = estado.ocorrencias.filter { it.obraId in idsObras },
         obras = obras,
-        erroCarregamento = erroCarregamento,
-        onSalvar = OcorrenciaRepository::salvar,
-        onExcluir = OcorrenciaRepository::excluir,
+        erroCarregamento = estado.erro,
+        onSalvar = viewModel::salvar,
+        onExcluir = viewModel::excluir,
         modifier = modifier
     )
 }

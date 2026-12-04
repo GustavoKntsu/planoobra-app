@@ -6,17 +6,20 @@ import com.example.planoobra.data.FakeFuncionarioDao
 import com.example.planoobra.data.FakeMaterialDao
 import com.example.planoobra.data.FakeMovimentacaoEstoqueDao
 import com.example.planoobra.data.FakeObraDao
+import com.example.planoobra.data.FakeOcorrenciaDao
 import com.example.planoobra.data.FakeSyncOperationDao
 import com.example.planoobra.data.FotoStorage
 import com.example.planoobra.data.local.dao.ObraFotoDao
 import com.example.planoobra.data.local.entity.FuncionarioEntity
 import com.example.planoobra.data.local.entity.MaterialEntity
 import com.example.planoobra.data.local.entity.ObraFotoEntity
+import com.example.planoobra.data.local.entity.OcorrenciaEntity
 import com.example.planoobra.data.repository.OfflineFirstFuncionarioRepository
 import com.example.planoobra.funcionarios.FakeObraFuncionarioDao
 import com.example.planoobra.funcionarios.VinculosEquipe
 import com.example.planoobra.data.repository.OfflineFirstMaterialRepository
 import com.example.planoobra.data.repository.OfflineFirstObraRepository
+import com.example.planoobra.data.repository.OfflineFirstOcorrenciaRepository
 import com.example.planoobra.models.STATUS_EM_ESTOQUE
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,7 +55,6 @@ class GerenciadorObrasTest {
     private class FakePendencias : PendenciasEmMemoria {
         val removidas = mutableListOf<String>()
         override fun contarTarefas(obraId: String) = 2
-        override fun contarOcorrencias(obraId: String) = 1
         override fun remover(obraId: String) {
             removidas += obraId
         }
@@ -62,6 +64,7 @@ class GerenciadorObrasTest {
         val obraDao = FakeObraDao()
         val funcionarioDao = FakeFuncionarioDao()
         val materialDao = FakeMaterialDao()
+        val ocorrenciaDao = FakeOcorrenciaDao()
         val syncDao = FakeSyncOperationDao()
         val fotoDao = FakeObraFotoDao()
         val pastaFotos = File(pasta.root, "fotos")
@@ -81,6 +84,9 @@ class GerenciadorObrasTest {
             equipe = equipe,
             materialRepository = OfflineFirstMaterialRepository(
                 materialDao, FakeMovimentacaoEstoqueDao(), syncDao, rede, offline
+            ),
+            ocorrenciaRepository = OfflineFirstOcorrenciaRepository(
+                ocorrenciaDao, syncDao, rede, offline
             ),
             fotoDao = fotoDao,
             fotoStorage = storage,
@@ -171,6 +177,15 @@ class GerenciadorObrasTest {
         env.equipe.definirObrasDoParticipante("f1", setOf("obra_x", "obra_y"))
         env.materialDao.salvar(material("pedido", "Aberto"))
         env.materialDao.salvar(material("estoque", STATUS_EM_ESTOQUE))
+        env.ocorrenciaDao.salvar(
+            OcorrenciaEntity(
+                id = "oc_1",
+                obraId = "obra_x",
+                trabalhadorNome = "João",
+                data = "04/12/2026",
+                tipo = "Falta"
+            )
+        )
 
         assertEquals(VinculosObra(1, 1, 1, 2, 1), env.gerenciador.contarVinculos("obra_x"))
         env.gerenciador.excluir("obra_x")
@@ -183,6 +198,7 @@ class GerenciadorObrasTest {
         assertEquals("Ausente", funcionario.statusPresenca)
         assertNull(env.materialDao.buscarPorId("pedido"))
         assertNull(env.materialDao.buscarPorId("estoque"))
+        assertNull(env.ocorrenciaDao.buscarPorId("oc_1"))
         assertNull(env.fotoDao.buscarPorObra("obra_x"))
         assertEquals(0, env.arquivos())
         assertEquals(listOf("obra_x"), env.pendencias.removidas)

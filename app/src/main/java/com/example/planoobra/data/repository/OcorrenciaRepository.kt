@@ -15,6 +15,7 @@ import com.example.planoobra.data.sync.SyncQueueHelper
 import com.example.planoobra.models.Ocorrencia
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import java.util.UUID
 
 interface OcorrenciaRepository {
     fun observarTodas(): Flow<List<Ocorrencia>>
@@ -39,7 +40,7 @@ class OfflineFirstOcorrenciaRepository(
         ocorrenciaDao.observarPorObra(obraId).map { lista -> lista.map { it.toModel() } }
 
     override suspend fun salvar(ocorrencia: Ocorrencia): Result<Ocorrencia> {
-        val id = ocorrencia.id.ifBlank { SyncQueueHelper.gerarId("oc") }
+        val id = ocorrencia.id.ifBlank { "oc_${UUID.randomUUID()}" }
         val normalizada = ocorrencia.copy(id = id)
         val entidade = normalizada.toEntity(atualizadoEm = System.currentTimeMillis())
 

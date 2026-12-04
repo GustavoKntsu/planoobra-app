@@ -6,6 +6,7 @@ import com.example.planoobra.data.local.entity.ObraFotoEntity
 import com.example.planoobra.funcionarios.VinculosEquipe
 import com.example.planoobra.data.repository.MaterialRepository
 import com.example.planoobra.data.repository.ObraRepository
+import com.example.planoobra.data.repository.OcorrenciaRepository
 import com.example.planoobra.models.Obra
 import com.example.planoobra.models.ehItemDeEstoque
 import kotlinx.coroutines.NonCancellable
@@ -38,7 +39,6 @@ data class VinculosObra(
 /** Dados que ainda vivem só na memória e, por isso, o banco não apaga sozinho. */
 interface PendenciasEmMemoria {
     fun contarTarefas(obraId: String): Int
-    fun contarOcorrencias(obraId: String): Int
     fun remover(obraId: String)
 }
 
@@ -47,6 +47,7 @@ class GerenciadorObras(
     private val obraRepository: ObraRepository,
     private val equipe: VinculosEquipe,
     private val materialRepository: MaterialRepository,
+    private val ocorrenciaRepository: OcorrenciaRepository,
     private val fotoDao: ObraFotoDao,
     private val fotoStorage: FotoStorage,
     private val pendencias: PendenciasEmMemoria
@@ -112,7 +113,7 @@ class GerenciadorObras(
             pedidos = materiais.count { !it.ehItemDeEstoque },
             itensEstoque = materiais.count { it.ehItemDeEstoque },
             tarefas = pendencias.contarTarefas(obraId),
-            ocorrencias = pendencias.contarOcorrencias(obraId)
+            ocorrencias = ocorrenciaRepository.observarPorObra(obraId).first().size
         )
     }
 
@@ -126,6 +127,9 @@ class GerenciadorObras(
         equipe.definirEquipeDaObra(obraId, emptySet())
         materialRepository.observarEntidadesPorObra(obraId).first().forEach {
             materialRepository.excluirMaterial(it.id).getOrThrow()
+        }
+        ocorrenciaRepository.observarPorObra(obraId).first().forEach {
+            ocorrenciaRepository.excluir(it.id).getOrThrow()
         }
         val arquivo = fotoDao.buscarPorObra(obraId)?.arquivo
         obraRepository.excluir(obraId).getOrThrow()
