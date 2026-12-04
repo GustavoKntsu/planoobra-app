@@ -1,73 +1,74 @@
 package com.example.planoobra.screens.telasscreens
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.filled.Apartment
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
-import coil3.compose.AsyncImage
-import com.example.planoobra.obras.ExclusaoObra
-import com.example.planoobra.obras.ObraItem
-import com.example.planoobra.obras.ObrasViewModel
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Apartment
+import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.outlined.Domain
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FloatingActionButton
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil3.compose.AsyncImage
 import com.example.planoobra.auth.AuthViewModel
 import com.example.planoobra.auth.DemoUser
+import com.example.planoobra.components.CleanCard
 import com.example.planoobra.components.EditCarBottomSheet
+import com.example.planoobra.components.EmptyStateCard
+import com.example.planoobra.components.FilterChipRow
+import com.example.planoobra.components.ItemOverflowMenu
+import com.example.planoobra.components.SegmentedToggle
+import com.example.planoobra.components.StatusBadge
 import com.example.planoobra.firebase.TarefaRepository
 import com.example.planoobra.models.Tarefa
-// --- FIREBASE COMENTADO PARA MODO DEMONSTRAÇÃO ---
-// import com.google.firebase.auth.FirebaseAuth
+import com.example.planoobra.obras.ExclusaoObra
+import com.example.planoobra.obras.ObraItem
+import com.example.planoobra.obras.ObrasViewModel
+import com.example.planoobra.ui.theme.AzulObra
+import com.example.planoobra.ui.theme.Branco
+import com.example.planoobra.ui.theme.CinzaFundo
+import com.example.planoobra.ui.theme.LaranjaObra
+import com.example.planoobra.ui.theme.TextoSecundario
+import com.example.planoobra.ui.theme.VerdeSucesso
+import com.example.planoobra.ui.theme.VermelhoAlerta
 import java.util.UUID
 
 private val statusTarefa = listOf("A fazer", "Em andamento", "Concluída")
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     viewModel: ObrasViewModel,
@@ -106,6 +107,7 @@ fun HomeScreen(
 
     Scaffold(
         modifier = modifier,
+        containerColor = CinzaFundo,
         snackbarHost = { SnackbarHost(snackbarHostState) },
         floatingActionButton = {
             FloatingActionButton(
@@ -118,8 +120,8 @@ fun HomeScreen(
                         mostrarFormularioTarefa = true
                     }
                 },
-                containerColor = MaterialTheme.colorScheme.secondary,
-                contentColor = Color.White
+                containerColor = LaranjaObra,
+                contentColor = Branco
             ) {
                 Icon(
                     Icons.Filled.Add,
@@ -128,179 +130,155 @@ fun HomeScreen(
             }
         }
     ) { padding ->
-        LazyColumn(
-            contentPadding = padding,
-            modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
         ) {
-            item {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    FilterChip(
-                        selected = !mostrarObras,
-                        onClick = { mostrarObras = false },
-                        label = { Text("Tarefas") }
-                    )
-                    FilterChip(
-                        selected = mostrarObras,
-                        onClick = { mostrarObras = true },
-                        label = { Text("Obras") }
-                    )
-                }
-            }
+            SegmentedToggle(
+                options = listOf("Tarefas (${tarefas.size})", "Obras (${obras.size})"),
+                selectedIndex = if (mostrarObras) 1 else 0,
+                onSelect = { mostrarObras = it == 1 }
+            )
 
-            if (estado.carregando) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(40.dp),
-                        contentAlignment = Alignment.Center
-                    ) { CircularProgressIndicator() }
-                }
-            } else if (mostrarObras) {
-                if (estado.obras.isEmpty()) {
+            LazyColumn(
+                contentPadding = PaddingValues(top = 4.dp, bottom = 88.dp),
+                modifier = Modifier.fillMaxSize(),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (estado.carregando) {
                     item {
-                        MensagemVazia(
-                            texto = "Nenhuma obra cadastrada.\nToque no + para começar."
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(40.dp),
+                            contentAlignment = Alignment.Center
+                        ) { CircularProgressIndicator() }
                     }
-                } else {
-                    items(items = estado.obras, key = { it.obra.id }) { item ->
-                        ObraCard(
-                            item = item,
-                            onEditar = { onEditarObra(item.obra.id) },
-                            onExcluir = { viewModel.pedirExclusao(item.obra) }
-                        )
-                    }
-                }
-            } else {
-                item {
-                    FlowRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        (listOf("Todas") + statusTarefa).forEach { status ->
-                            FilterChip(
-                                selected = filtroStatus == status,
-                                onClick = { filtroStatus = status },
-                                label = { Text(status) }
+                } else if (mostrarObras) {
+                    if (estado.obras.isEmpty()) {
+                        item {
+                            EmptyStateCard(
+                                icon = Icons.Outlined.Domain,
+                                title = "Nenhuma obra cadastrada",
+                                subtitle = "Toque no botão + para cadastrar sua primeira obra."
+                            )
+                        }
+                    } else {
+                        items(items = estado.obras, key = { it.obra.id }) { item ->
+                            ObraCard(
+                                item = item,
+                                onEditar = { onEditarObra(item.obra.id) },
+                                onExcluir = { viewModel.pedirExclusao(item.obra) }
                             )
                         }
                     }
-                }
-
-                if (tarefasFiltradas.isEmpty()) {
+                } else {
                     item {
-                        MensagemVazia(
-                            texto = if (obras.isEmpty()) {
-                                "Cadastre uma obra para começar a organizar tarefas."
-                            } else if (filtroStatus == "Todas") {
-                                "Nenhuma tarefa cadastrada.\nToque no + para adicionar."
-                            } else {
-                                "Nenhuma tarefa com o status \"$filtroStatus\"."
-                            },
-                            acao = if (obras.isEmpty()) {
-                                { mostrarObras = true }
-                            } else {
-                                null
-                            },
-                            textoAcao = "Ver obras"
+                        FilterChipRow(
+                            options = listOf("Todas") + statusTarefa,
+                            selected = filtroStatus,
+                            onSelect = { filtroStatus = it },
+                            labelFor = { it }
                         )
                     }
-                } else {
-                    items(items = tarefasFiltradas, key = { it.id }) { tarefa ->
-                        val obra = obrasVisiveis[tarefa.obraId]
-                        Card(
-                            modifier = Modifier
-                                .padding(horizontal = 16.dp)
-                                .fillMaxWidth(),
-                            elevation = CardDefaults.cardElevation(2.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Column(
+
+                    if (tarefasFiltradas.isEmpty()) {
+                        item {
+                            EmptyStateCard(
+                                icon = Icons.Outlined.Assignment,
+                                title = if (obras.isEmpty()) {
+                                    "Cadastre uma obra primeiro"
+                                } else if (filtroStatus == "Todas") {
+                                    "Nenhuma tarefa cadastrada"
+                                } else {
+                                    "Sem tarefas em \"$filtroStatus\""
+                                },
+                                subtitle = if (obras.isEmpty()) {
+                                    "Você precisa de ao menos uma obra para organizar tarefas."
+                                } else {
+                                    "Toque no botão + para adicionar uma nova tarefa."
+                                },
+                                actionLabel = if (obras.isEmpty()) "Ir para Obras" else null,
+                                onAction = if (obras.isEmpty()) {
+                                    { mostrarObras = true }
+                                } else {
+                                    null
+                                }
+                            )
+                        }
+                    } else {
+                        items(items = tarefasFiltradas, key = { it.id }) { tarefa ->
+                            val obra = obrasVisiveis[tarefa.obraId]
+                            val abrirEdicao = {
+                                tarefaEmEdicao = tarefa
+                                mostrarFormularioTarefa = true
+                            }
+                            CleanCard(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp)
+                                    .padding(horizontal = 16.dp)
+                                    .fillMaxWidth(),
+                                onClick = abrirEdicao
                             ) {
                                 Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
+                                    verticalAlignment = Alignment.Top
                                 ) {
-                                    Text(
-                                        text = tarefa.titulo,
+                                    Column(
                                         modifier = Modifier.weight(1f),
-                                        fontWeight = FontWeight.Bold,
-                                        style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    IconButton(onClick = {
-                                        tarefaEmEdicao = tarefa
-                                        mostrarFormularioTarefa = true
-                                    }) {
-                                        Icon(
-                                            Icons.Default.Edit,
-                                            contentDescription = "Editar tarefa",
-                                            tint = MaterialTheme.colorScheme.primary
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                        ) {
+                                            Text(
+                                                text = tarefa.titulo,
+                                                fontWeight = FontWeight.SemiBold,
+                                                style = MaterialTheme.typography.titleMedium,
+                                                color = AzulObra,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f, fill = false)
+                                            )
+                                            StatusBadge(
+                                                text = tarefa.status,
+                                                color = corStatusTarefa(tarefa.status)
+                                            )
+                                        }
+                                        val meta = buildList {
+                                            add(obra?.titulo ?: "Sem obra")
+                                            if (tarefa.prazo.isNotBlank()) add("Prazo ${tarefa.prazo}")
+                                        }.joinToString(" • ")
+                                        Text(
+                                            text = meta,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = TextoSecundario,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
+                                        if (tarefa.descricao.isNotBlank()) {
+                                            Text(
+                                                text = tarefa.descricao,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurface,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
                                     }
-                                    IconButton(onClick = { tarefaParaExcluir = tarefa }) {
-                                        Icon(
-                                            Icons.Default.Delete,
-                                            contentDescription = "Excluir tarefa",
-                                            tint = Color.Red
-                                        )
-                                    }
-                                }
-                                Text(
-                                    text = obra?.titulo ?: "Sem obra vinculada",
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.secondary
-                                )
-                                if (tarefa.descricao.isNotBlank()) {
-                                    Text(
-                                        text = tarefa.descricao,
-                                        modifier = Modifier.padding(top = 4.dp),
-                                        style = MaterialTheme.typography.bodyMedium
+                                    ItemOverflowMenu(
+                                        onEdit = abrirEdicao,
+                                        onDelete = { tarefaParaExcluir = tarefa }
                                     )
                                 }
-                                Text(
-                                    text = "Responsável: ${tarefa.responsavelId.ifBlank { "Não informado" }}",
-                                    modifier = Modifier.padding(top = 4.dp),
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                                if (tarefa.prazo.isNotBlank()) {
-                                    Text(
-                                        text = "Prazo: ${tarefa.prazo}",
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                                SuggestionChip(
-                                    onClick = {
-                                        tarefaEmEdicao = tarefa
-                                        mostrarFormularioTarefa = true
-                                    },
-                                    label = { Text(tarefa.status) },
-                                    modifier = Modifier.padding(top = 4.dp)
-                                )
                             }
                         }
                     }
                 }
             }
-
-            // Espaço para o botão + não cobrir o último item
-            item { Spacer(Modifier.height(80.dp)) }
         }
 
         if (mostrarFormularioTarefa) {
@@ -317,16 +295,12 @@ fun HomeScreen(
                     salvandoTarefa = false
                 },
                 onConfirmClick = { tarefa ->
-                    // P1: Salvar Tarefa Local
                     if (tarefaEmEdicao == null) {
                         tarefas.add(tarefa.copy(id = tarefa.id.ifBlank { UUID.randomUUID().toString() }))
                     } else {
                         val idx = tarefas.indexOf(tarefaEmEdicao)
                         if (idx != -1) tarefas[idx] = tarefa
                     }
-
-                    // Para a P2: TarefaRepository.salvar(tarefa)
-
                     mostrarFormularioTarefa = false
                     tarefaEmEdicao = null
                 }
@@ -349,14 +323,11 @@ fun HomeScreen(
                 confirmButton = {
                     TextButton(
                         onClick = {
-                            // P1: Excluir Tarefa Local
                             tarefas.remove(tarefa)
-                            // P2: TarefaRepository.excluir(tarefa)
-
                             tarefaParaExcluir = null
                         }
                     ) {
-                        Text("Excluir")
+                        Text("Excluir", color = VermelhoAlerta)
                     }
                 },
                 dismissButton = {
@@ -369,30 +340,40 @@ fun HomeScreen(
     }
 }
 
+private fun corStatusTarefa(status: String): Color = when (status) {
+    "Concluída" -> VerdeSucesso
+    "Em andamento" -> LaranjaObra
+    else -> AzulObra
+}
+
+private fun corStatusObra(status: String): Color = when (status) {
+    "Concluída" -> VerdeSucesso
+    "Em andamento" -> LaranjaObra
+    else -> AzulObra
+}
+
 @Composable
 private fun ObraCard(item: ObraItem, onEditar: () -> Unit, onExcluir: () -> Unit) {
     val obra = item.obra
-    Card(
+    CleanCard(
         modifier = Modifier
             .padding(horizontal = 16.dp)
             .fillMaxWidth(),
-        elevation = CardDefaults.cardElevation(2.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
-        shape = RoundedCornerShape(12.dp)
+        onClick = onEditar
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(116.dp)
-                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.1f)),
+                .height(112.dp)
+                .background(AzulObra.copy(alpha = 0.08f)),
             contentAlignment = Alignment.Center
         ) {
             // O ícone fica por baixo e aparece se não houver foto ou se ela não abrir
             Icon(
                 Icons.Default.Apartment,
                 contentDescription = null,
-                modifier = Modifier.size(40.dp),
-                tint = MaterialTheme.colorScheme.primary
+                modifier = Modifier.size(36.dp),
+                tint = AzulObra.copy(alpha = 0.6f)
             )
             if (item.foto != null) {
                 AsyncImage(
@@ -409,47 +390,40 @@ private fun ObraCard(item: ObraItem, onEditar: () -> Unit, onExcluir: () -> Unit
                 .padding(start = 16.dp, top = 12.dp, end = 8.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f)) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Text(
                     text = obra.titulo,
-                    fontWeight = FontWeight.Bold,
+                    fontWeight = FontWeight.SemiBold,
                     style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    maxLines = 2,
+                    color = AzulObra,
+                    maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 if (obra.localizacao.isNotBlank()) {
                     Text(
-                        text = "📍 ${obra.localizacao}",
-                        style = MaterialTheme.typography.bodyMedium,
+                        text = obra.localizacao,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextoSecundario,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
-                FlowRowDeEtiquetas(obra.status, "${item.equipe} na equipe")
+                Row(
+                    modifier = Modifier.padding(top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    StatusBadge(text = obra.status, color = corStatusObra(obra.status))
+                    StatusBadge(text = "${item.equipe} na equipe", color = AzulObra)
+                }
             }
-            IconButton(onClick = onEditar) {
-                Icon(
-                    Icons.Default.Edit,
-                    contentDescription = "Editar obra",
-                    tint = MaterialTheme.colorScheme.primary
-                )
-            }
-            IconButton(onClick = onExcluir) {
-                Icon(Icons.Default.Delete, contentDescription = "Excluir obra", tint = Color.Red)
-            }
+            ItemOverflowMenu(
+                onEdit = onEditar,
+                onDelete = onExcluir
+            )
         }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FlowRowDeEtiquetas(vararg textos: String) {
-    FlowRow(
-        modifier = Modifier.padding(top = 4.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        textos.forEach { texto -> SuggestionChip(onClick = {}, label = { Text(texto) }) }
     }
 }
 
@@ -485,7 +459,7 @@ private fun ConfirmarExclusaoObra(
         },
         confirmButton = {
             TextButton(onClick = onConfirmar, enabled = !pedido.excluindo) {
-                Text(if (pedido.excluindo) "Excluindo…" else "Excluir", color = Color.Red)
+                Text(if (pedido.excluindo) "Excluindo…" else "Excluir", color = VermelhoAlerta)
             }
         },
         dismissButton = {
@@ -500,21 +474,9 @@ internal fun MensagemVazia(
     acao: (() -> Unit)? = null,
     textoAcao: String = ""
 ) {
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 40.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(
-                text = texto,
-                textAlign = TextAlign.Center,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            if (acao != null) {
-                TextButton(onClick = acao) { Text(textoAcao) }
-            }
-        }
-    }
+    EmptyStateCard(
+        title = texto,
+        actionLabel = if (acao != null && textoAcao.isNotBlank()) textoAcao else null,
+        onAction = acao
+    )
 }

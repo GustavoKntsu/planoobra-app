@@ -1,7 +1,6 @@
 package com.example.planoobra.ui.theme
 
 import android.os.Build
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.dynamicDarkColorScheme
@@ -16,12 +15,19 @@ private val DarkColorScheme = darkColorScheme(
     tertiary = LaranjaObra
 )
 
+private val ColorSurfaceVariant = androidx.compose.ui.graphics.Color(0xFFEDF0F4)
+
 private val LightColorScheme = lightColorScheme(
     primary = AzulObra,
+    onPrimary = Branco,
     secondary = LaranjaObra,
+    onSecondary = Branco,
     tertiary = LaranjaObra,
     background = CinzaFundo,
-    surface = Branco
+    surface = Branco,
+    surfaceVariant = ColorSurfaceVariant,
+    onSurfaceVariant = TextoSecundario,
+    outlineVariant = BordaSutil
 )
 
 @Composable
