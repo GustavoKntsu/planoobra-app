@@ -12,7 +12,11 @@ import com.example.planoobra.data.repository.OfflineFirstTarefaRepository
 import com.example.planoobra.data.sync.OfflineFirstSyncManager
 import com.example.planoobra.data.sync.SyncStatus
 import com.example.planoobra.models.Obra
+import com.example.planoobra.models.PedidoMaterial
+import com.example.planoobra.models.STATUS_EM_ESTOQUE
 import com.example.planoobra.models.Tarefa
+import com.example.planoobra.models.ehItemDeEstoque
+import com.example.planoobra.models.lerQuantidade
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -230,6 +234,101 @@ class OfflineFirstArchitectureTest {
         val materialAtualizado = env.materialDao.buscarPorId("mat_1")
         assertEquals(38.0, materialAtualizado?.quantidade ?: 0.0, 0.001)
         assertEquals(2, env.syncDao.listarTodas().size)
+    }
+
+    private fun item(saldo: Double) = MaterialEntity(
+        id = "est_1", obraId = "obra_1", item = "Cimento", quantidade = saldo,
+        unidade = "sacos", status = STATUS_EM_ESTOQUE
+    )
+
+    private fun movimento(id: String, tipo: String, quantidade: Double) = MovimentacaoEstoqueEntity(
+        id = id, materialId = "est_1", obraId = "obra_1", tipo = tipo, quantidade = quantidade
+    )
+
+    @Test
+    fun saidaMaiorQueSaldo_falhaSemAlterarEstoque() = runBlocking {
+        val env = criarAmbiente()
+        env.matRepo.salvarMaterial(item(10.0))
+
+        val resultado = env.matRepo.registrarMovimentacao(movimento("m1", "SAIDA", 11.0))
+
+        assertTrue(resultado.isFailure)
+        assertEquals(10.0, env.materialDao.buscarPorId("est_1")!!.quantidade, 0.001)
+        assertTrue(env.matRepo.observarMovimentacoes().first().isEmpty())
+    }
+
+    @Test
+    fun movimentacaoInvalidaOuRepetida_naoAlteraSaldo() = runBlocking {
+        val env = criarAmbiente()
+        env.matRepo.salvarMaterial(item(10.0))
+
+        assertTrue(env.matRepo.registrarMovimentacao(movimento("m0", "ENTRADA", 0.0)).isFailure)
+        assertTrue(env.matRepo.registrarMovimentacao(movimento("m0", "ENTRADA", -5.0)).isFailure)
+        assertTrue(env.matRepo.registrarMovimentacao(movimento("m0", "OUTRO", 5.0)).isFailure)
+        env.matRepo.registrarMovimentacao(movimento("m1", "ENTRADA", 5.0))
+        env.matRepo.registrarMovimentacao(movimento("m1", "ENTRADA", 5.0))
+
+        assertEquals(15.0, env.materialDao.buscarPorId("est_1")!!.quantidade, 0.001)
+    }
+
+    @Test
+    fun receberPedidoDuasVezes_somaNoItemExistenteUmaVezSo() = runBlocking {
+        val env = criarAmbiente()
+        env.matRepo.salvarMaterial(item(10.0))
+        env.matRepo.salvarPedido(
+            PedidoMaterial("ped_1", "obra_1", " cimento ", 20.0, "Sacos", "Normal", "Aprovado")
+        )
+
+        assertTrue(env.matRepo.receberPedido("ped_1", "Ana").isSuccess)
+        assertTrue(env.matRepo.receberPedido("ped_1", "Ana").isSuccess)
+
+        assertEquals(30.0, env.materialDao.buscarPorId("est_1")!!.quantidade, 0.001)
+        assertEquals("Atendido", env.materialDao.buscarPorId("ped_1")!!.status)
+        assertEquals(1, env.matRepo.observarMovimentacoes().first().size)
+    }
+
+    @Test
+    fun receberPedidoDeMaterialNovo_criaItemDeEstoque() = runBlocking {
+        val env = criarAmbiente()
+        env.matRepo.salvarPedido(
+            PedidoMaterial("ped_1", "obra_1", "Areia", 8.0, "m³", "Normal", "Aprovado")
+        )
+
+        env.matRepo.receberPedido("ped_1", "Ana").getOrThrow()
+
+        val estoque = env.matRepo.observarEntidades().first().filter { it.ehItemDeEstoque }
+        assertEquals(1, estoque.size)
+        assertEquals(8.0, estoque.first().quantidade, 0.001)
+    }
+
+    @Test
+    fun receberPedidoCancelado_falha() = runBlocking {
+        val env = criarAmbiente()
+        env.matRepo.salvarPedido(
+            PedidoMaterial("ped_1", "obra_1", "Areia", 8.0, "m³", "Normal", "Cancelado")
+        )
+        assertTrue(env.matRepo.receberPedido("ped_1", "Ana").isFailure)
+        assertEquals("Cancelado", env.materialDao.buscarPorId("ped_1")!!.status)
+    }
+
+    @Test
+    fun excluirMaterial_removeMovimentacoesPendentesDaFila() = runBlocking {
+        val env = criarAmbiente()
+        env.matRepo.salvarMaterial(item(10.0))
+        env.matRepo.registrarMovimentacao(movimento("m1", "ENTRADA", 5.0))
+
+        env.matRepo.excluirMaterial("est_1")
+
+        val fila = env.syncDao.listarTodas()
+        assertEquals(1, fila.size)
+        assertEquals("DELETE", fila.first().operacao)
+    }
+
+    @Test
+    fun lerQuantidade_aceitaVirgulaERejeitaTextoInvalido() {
+        assertEquals(2.5, lerQuantidade("2,5")!!, 0.0)
+        assertEquals(null, lerQuantidade("NaN"))
+        assertEquals(null, lerQuantidade("abc"))
     }
 
     private data class TestEnv(

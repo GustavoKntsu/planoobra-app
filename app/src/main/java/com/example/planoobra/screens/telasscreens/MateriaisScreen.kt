@@ -18,8 +18,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -30,10 +32,13 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.SuggestionChipDefaults
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -47,8 +52,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.planoobra.components.PedidoMaterialBottomSheet
 import com.example.planoobra.components.formatarQuantidade
-import com.example.planoobra.firebase.FirebaseRepository
-import com.example.planoobra.firebase.PedidoMaterialRepository
+import com.example.planoobra.materiais.MateriaisViewModel
 import com.example.planoobra.models.Obra
 import com.example.planoobra.models.PedidoMaterial
 import com.example.planoobra.models.statusPedidoMaterial
@@ -56,18 +60,50 @@ import com.example.planoobra.ui.theme.LaranjaObra
 import com.example.planoobra.ui.theme.PlanoObraTheme
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun MateriaisScreen(modifier: Modifier = Modifier) {
-    val erroCarregamento by PedidoMaterialRepository.erroCarregamento
+fun MateriaisScreen(
+    viewModel: MateriaisViewModel,
+    abaSelecionada: Int,
+    onAbaChange: (Int) -> Unit,
+    onAbrirItem: (String) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val estado by viewModel.estado.collectAsState()
 
-    MateriaisContent(
-        pedidos = PedidoMaterialRepository.pedidos,
-        obras = FirebaseRepository.obras,
-        erroCarregamento = erroCarregamento,
-        onSalvar = PedidoMaterialRepository::salvar,
-        onExcluir = PedidoMaterialRepository::excluir,
-        modifier = modifier
-    )
+    Column(modifier.fillMaxSize()) {
+        PrimaryTabRow(selectedTabIndex = abaSelecionada) {
+            listOf("Pedidos", "Estoque", "Movimentações").forEachIndexed { indice, titulo ->
+                Tab(
+                    selected = abaSelecionada == indice,
+                    onClick = { onAbaChange(indice) },
+                    text = { Text(titulo, maxLines = 1) }
+                )
+            }
+        }
+        when (abaSelecionada) {
+            0 -> MateriaisContent(
+                pedidos = estado.pedidos,
+                obras = estado.obras,
+                erroCarregamento = estado.erro,
+                onSalvar = viewModel::salvarPedido,
+                onExcluir = { pedido, concluir -> viewModel.excluir(pedido.id, concluir) },
+                onReceber = { pedido, concluir -> viewModel.receberPedido(pedido.id, concluir) }
+            )
+            1 -> EstoqueContent(
+                itens = estado.estoque,
+                obras = estado.obras,
+                onSalvarItem = viewModel::salvarItem,
+                onMovimentar = viewModel::movimentar,
+                onAbrirItem = onAbrirItem
+            )
+            else -> MovimentacoesContent(
+                movimentacoes = estado.movimentacoes,
+                itens = estado.estoque,
+                obras = estado.obras
+            )
+        }
+    }
 }
 
 // Separada da MateriaisScreen para o @Preview funcionar sem o Firebase
@@ -79,6 +115,7 @@ fun MateriaisContent(
     erroCarregamento: String?,
     onSalvar: (PedidoMaterial, (String?) -> Unit) -> Unit,
     onExcluir: (PedidoMaterial, (String?) -> Unit) -> Unit,
+    onReceber: (PedidoMaterial, (String?) -> Unit) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var filtroStatus by remember { mutableStateOf("Todos") }
@@ -86,6 +123,7 @@ fun MateriaisContent(
     var salvando by remember { mutableStateOf(false) }
     var pedidoEmEdicao by remember { mutableStateOf<PedidoMaterial?>(null) }
     var pedidoParaExcluir by remember { mutableStateOf<PedidoMaterial?>(null) }
+    var pedidoParaReceber by remember { mutableStateOf<PedidoMaterial?>(null) }
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
@@ -222,6 +260,14 @@ fun MateriaisContent(
                                 ),
                                 modifier = Modifier.padding(top = 4.dp)
                             )
+                            if (pedido.status == "Aprovado") {
+                                Button(
+                                    onClick = { pedidoParaReceber = pedido },
+                                    modifier = Modifier.padding(top = 4.dp)
+                                ) {
+                                    Text("Receber no estoque")
+                                }
+                            }
                         }
                     }
                 }
@@ -252,6 +298,34 @@ fun MateriaisContent(
                             scope.launch { snackbarHostState.showSnackbar(erro) }
                         }
                     }
+                }
+            )
+        }
+
+        pedidoParaReceber?.let { pedido ->
+            AlertDialog(
+                onDismissRequest = { pedidoParaReceber = null },
+                title = { Text("Receber material?") },
+                text = {
+                    Text(
+                        "${formatarQuantidade(pedido.quantidade)} ${pedido.unidade} de " +
+                            "\"${pedido.item}\" entram no estoque e o pedido fica como Atendido."
+                    )
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onReceber(pedido) { erro ->
+                                scope.launch {
+                                    snackbarHostState.showSnackbar(erro ?: "Material recebido no estoque.")
+                                }
+                            }
+                            pedidoParaReceber = null
+                        }
+                    ) { Text("Receber") }
+                },
+                dismissButton = {
+                    TextButton(onClick = { pedidoParaReceber = null }) { Text("Cancelar") }
                 }
             )
         }

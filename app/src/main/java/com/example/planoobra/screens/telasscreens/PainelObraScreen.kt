@@ -61,6 +61,11 @@ import com.example.planoobra.components.formatarQuantidade
 import com.example.planoobra.firebase.FirebaseRepository
 import com.example.planoobra.firebase.OcorrenciaRepository
 import com.example.planoobra.firebase.PedidoMaterialRepository
+import com.example.planoobra.data.local.entity.MaterialEntity
+import com.example.planoobra.materiais.MateriaisViewModel
+import com.example.planoobra.models.estoqueBaixo
+import androidx.compose.material.icons.filled.Warehouse
+import androidx.compose.runtime.collectAsState
 import com.example.planoobra.firebase.TarefaRepository
 import com.example.planoobra.models.Obra
 import com.example.planoobra.models.Ocorrencia
@@ -72,18 +77,25 @@ import com.example.planoobra.ui.theme.PlanoObraTheme
 import kotlinx.coroutines.launch
 
 @Composable
-fun PainelObraScreen(modifier: Modifier = Modifier) {
+fun PainelObraScreen(
+    materiaisViewModel: MateriaisViewModel,
+    onAbrirEstoque: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val estadoMateriais by materiaisViewModel.estado.collectAsState()
     val usuarioAtual = AuthViewModel.currentUser ?: DemoUser()
 
     PainelObraContent(
         obras = FirebaseRepository.obras,
         tarefas = TarefaRepository.tarefas,
-        pedidos = PedidoMaterialRepository.pedidos,
+        pedidos = estadoMateriais.pedidos,
         ocorrencias = OcorrenciaRepository.ocorrencias,
         currentUserId = usuarioAtual.uid,
         currentUserLabel = usuarioAtual.displayName,
         onSalvarTarefa = TarefaRepository::salvar,
-        onSalvarPedido = PedidoMaterialRepository::salvar,
+        onSalvarPedido = materiaisViewModel::salvarPedido,
+        estoque = estadoMateriais.estoque,
+        onAbrirEstoque = onAbrirEstoque,
         modifier = modifier
     )
 }
@@ -99,7 +111,9 @@ fun PainelObraContent(
     currentUserLabel: String,
     onSalvarTarefa: (Tarefa) -> Unit,
     onSalvarPedido: (PedidoMaterial, (String?) -> Unit) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    estoque: List<MaterialEntity> = emptyList(),
+    onAbrirEstoque: () -> Unit = {}
 ) {
     var obraSelecionadaId by remember { mutableStateOf("TODAS") }
     var filtroCategoria by remember { mutableStateOf("Todas") }
@@ -344,6 +358,18 @@ fun PainelObraContent(
                             modifier = Modifier.weight(1f)
                         )
                     }
+                    ResumoPendenciaCard(
+                        titulo = "Estoque Baixo",
+                        valor = estoque.count {
+                            it.estoqueBaixo &&
+                                (obraSelecionadaId == "TODAS" || it.obraId == obraSelecionadaId)
+                        }.toString(),
+                        subtitulo = "Itens zerados ou abaixo do mínimo. Toque para abrir.",
+                        icone = Icons.Default.Warehouse,
+                        corDestaque = Color(0xFFD32F2F),
+                        onClick = onAbrirEstoque,
+                        modifier = Modifier.fillMaxWidth()
+                    )
                 }
             }
 

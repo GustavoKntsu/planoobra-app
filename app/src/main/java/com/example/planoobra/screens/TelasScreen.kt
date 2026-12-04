@@ -1,39 +1,45 @@
 package com.example.planoobra.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Dashboard
-import androidx.compose.material.icons.filled.Groups
-import androidx.compose.material.icons.filled.History
-import androidx.compose.material.icons.filled.Inventory2
-import androidx.compose.material.icons.filled.ReportProblem
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.BottomAppBar
+import androidx.compose.material.icons.filled.MoreHoriz
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.tooling.preview.Preview
-import androidx.compose.ui.unit.dp
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.planoobra.materiais.MateriaisViewModel
+import com.example.planoobra.models.estoqueBaixo
+import com.example.planoobra.navigation.Aba
+import com.example.planoobra.navigation.DetalheEstoque
+import com.example.planoobra.screens.telasscreens.DetalheEstoqueScreen
 import com.example.planoobra.screens.telasscreens.HistoricoScreen
 import com.example.planoobra.screens.telasscreens.HomeScreen
 import com.example.planoobra.screens.telasscreens.MateriaisScreen
@@ -41,216 +47,140 @@ import com.example.planoobra.screens.telasscreens.OcorrenciasScreen
 import com.example.planoobra.screens.telasscreens.PainelObraScreen
 import com.example.planoobra.screens.telasscreens.ParticipantesScreen
 import com.example.planoobra.screens.telasscreens.ProfileScreen
-import com.example.planoobra.ui.theme.PlanoObraTheme
 
-
-class BottomAppBarItem(
-    val icon: ImageVector,
-    val label: String
-)
-
-class TopAppBarItem(
-    var title: String,
-    val icons: List<ImageVector> = emptyList()
-)
-
-sealed class ScreenItem(
-    val topAppBarItem: TopAppBarItem,
-    val bottomAppBarItem: BottomAppBarItem
-
-) {
-    data object Painel : ScreenItem(
-        topAppBarItem = TopAppBarItem(
-            title = "Painel da Obra (Pendências)",
-            icons = listOf(
-                Icons.Default.AccountCircle,
-                Icons.Default.MoreVert,
-            )
-        ),
-        bottomAppBarItem = BottomAppBarItem(
-            icon = Icons.Default.Dashboard,
-            label = "Painel"
-        )
-    )
-
-    data object Home : ScreenItem(
-        topAppBarItem = TopAppBarItem(
-            title = "Tarefas e Obras",
-            icons = listOf(
-                Icons.Default.AccountCircle,
-                Icons.Default.MoreVert,
-            )
-        ),
-        bottomAppBarItem = BottomAppBarItem(
-            icon = Icons.Default.Home,
-            label = "Início"
-        )
-    )
-
-    data object Participantes : ScreenItem(
-        topAppBarItem = TopAppBarItem(
-            title = "Participantes da Obra",
-            icons = listOf(
-                Icons.Default.Search,
-                Icons.Default.MoreVert,
-            )
-        ),
-        bottomAppBarItem = BottomAppBarItem(
-            icon = Icons.Default.Groups,
-            label = "Equipe"
-        )
-    )
-
-    data object Historico : ScreenItem(
-        topAppBarItem = TopAppBarItem(
-            title = "Histórico da Obra",
-            icons = listOf(
-                Icons.Default.Search,
-                Icons.Default.MoreVert,
-            )
-        ),
-        bottomAppBarItem = BottomAppBarItem(
-            icon = Icons.Default.History,
-            label = "Histórico"
-        )
-    )
-
-    data object Materiais : ScreenItem(
-        topAppBarItem = TopAppBarItem(
-            title = "Pedidos de Material",
-            icons = listOf(
-                Icons.Default.Search,
-                Icons.Default.MoreVert,
-            )
-        ),
-        bottomAppBarItem = BottomAppBarItem(
-            icon = Icons.Default.Inventory2,
-            label = "Materiais"
-        )
-    )
-
-    data object Ocorrencias : ScreenItem(
-        topAppBarItem = TopAppBarItem(
-            title = "Ocorrências e Ausências",
-            icons = listOf(
-                Icons.Default.Search,
-                Icons.Default.MoreVert,
-            )
-        ),
-        bottomAppBarItem = BottomAppBarItem(
-            icon = Icons.Default.ReportProblem,
-            label = "Ocorrências"
-        )
-    )
-
-    data object Perfil : ScreenItem(
-        topAppBarItem = TopAppBarItem(
-            title = "Perfil",
-            icons = listOf(
-                Icons.Default.MoreVert,
-            )
-        ),
-        bottomAppBarItem = BottomAppBarItem(
-            icon = Icons.Default.Person,
-            label = "Perfil"
-        )
-    )
-}
+private const val ABA_ESTOQUE = 1
 
 @Composable
 @OptIn(ExperimentalMaterial3Api::class)
 fun TelasScreen(
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    materiaisViewModel: MateriaisViewModel = viewModel()
 ) {
-    val screens = remember {
-        listOf(
-            ScreenItem.Painel,
-            ScreenItem.Home,
-            ScreenItem.Participantes,
-            ScreenItem.Historico,
-            ScreenItem.Materiais,
-            ScreenItem.Ocorrencias,
-            ScreenItem.Perfil
+    val nav = rememberNavController()
+    val entrada by nav.currentBackStackEntryAsState()
+    val rota = entrada?.destination?.route
+    val noDetalhe = rota == DetalheEstoque.ROUTE
+    val abaAtual = if (noDetalhe) Aba.Materiais else Aba.entries.firstOrNull { it.route == rota } ?: Aba.Painel
 
-        )
-    }
-
-    var currentScreen by remember {
-        mutableStateOf(screens.first())
-    }
-
-    val pagerState = rememberPagerState {
-        screens.size
-    }
-
-    LaunchedEffect(currentScreen) {
-        pagerState.animateScrollToPage(screens.indexOf(currentScreen))
-    }
-
-    LaunchedEffect(pagerState.targetPage) {
-        currentScreen = screens[pagerState.targetPage]
-    }
+    val estadoMateriais by materiaisViewModel.estado.collectAsState()
+    val itensBaixos = estadoMateriais.estoque.count { it.estoqueBaixo }
+    var abaMateriais by rememberSaveable { mutableIntStateOf(0) }
+    var mostrarMais by remember { mutableStateOf(false) }
 
     Scaffold(
-        modifier = Modifier.fillMaxSize(), topBar = {
-            TopAppBar(title = {
-                Text(currentScreen.topAppBarItem.title)
-            }, actions = {
-                Row(
-                    Modifier.padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(16.dp)
-                ) {
-                    currentScreen.topAppBarItem.icons.forEach { icon ->
-                        Icon(icon, contentDescription = null)
-
+        modifier = Modifier.fillMaxSize(),
+        topBar = {
+            TopAppBar(
+                title = { Text(if (noDetalhe) "Item do estoque" else abaAtual.titulo) },
+                navigationIcon = {
+                    if (noDetalhe) {
+                        IconButton(onClick = { nav.popBackStack() }) {
+                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Voltar")
+                        }
+                    }
+                },
+                actions = {
+                    if (abaAtual != Aba.Perfil) {
+                        IconButton(onClick = { nav.irPara(Aba.Perfil) }) {
+                            Icon(Icons.Default.AccountCircle, contentDescription = "Abrir perfil")
+                        }
                     }
                 }
-            })
+            )
         },
         bottomBar = {
-            BottomAppBar {
-                screens.forEach { screen ->
-                    with(screen.bottomAppBarItem) {
-                        NavigationBarItem(
-                            selected = screen == currentScreen,
-                            onClick = {
-                                currentScreen = screen
-                            },
-                            icon = { Icon(icon, contentDescription = null) },
-                            label = { Text(label) },
-                            alwaysShowLabel = false
-                        )
-                    }
+            NavigationBar {
+                Aba.entries.filter { it.naBarra }.forEach { aba ->
+                    NavigationBarItem(
+                        selected = aba == abaAtual,
+                        onClick = {
+                            // Tocar na aba já aberta volta para o início dela
+                            if (aba == abaAtual) nav.popBackStack(aba.route, inclusive = false)
+                            else nav.irPara(aba)
+                        },
+                        icon = {
+                            BadgedBox(
+                                badge = {
+                                    if (aba == Aba.Materiais && itensBaixos > 0) Badge { Text("$itensBaixos") }
+                                }
+                            ) { Icon(aba.icone, contentDescription = null) }
+                        },
+                        label = { Text(aba.rotulo) }
+                    )
                 }
+                NavigationBarItem(
+                    selected = !abaAtual.naBarra,
+                    onClick = { mostrarMais = true },
+                    icon = { Icon(Icons.Default.MoreHoriz, contentDescription = null) },
+                    label = { Text("Mais") }
+                )
             }
-
         }
-
     ) { innerPadding ->
-
-        HorizontalPager(
-            pagerState,
-            Modifier.padding(innerPadding)
-        ) { page ->
-            val item = screens[page]
-            when (item) {
-                ScreenItem.Painel -> PainelObraScreen()
-                ScreenItem.Materiais -> MateriaisScreen()
-                ScreenItem.Ocorrencias -> OcorrenciasScreen()
-                ScreenItem.Home -> HomeScreen()
-                ScreenItem.Participantes -> ParticipantesScreen()
-                ScreenItem.Historico -> HistoricoScreen()
-                ScreenItem.Perfil -> ProfileScreen(onLogout = onLogout)
+        NavHost(
+            navController = nav,
+            startDestination = Aba.Painel.route,
+            modifier = Modifier
+                .padding(innerPadding)
+                .consumeWindowInsets(innerPadding)
+        ) {
+            composable(Aba.Painel.route) {
+                PainelObraScreen(
+                    materiaisViewModel = materiaisViewModel,
+                    onAbrirEstoque = {
+                        abaMateriais = ABA_ESTOQUE
+                        nav.irPara(Aba.Materiais, restaurar = false)
+                    }
+                )
             }
+            composable(Aba.Inicio.route) { HomeScreen() }
+            composable(Aba.Materiais.route) {
+                MateriaisScreen(
+                    viewModel = materiaisViewModel,
+                    abaSelecionada = abaMateriais,
+                    onAbaChange = { abaMateriais = it },
+                    onAbrirItem = { id ->
+                        nav.navigate(DetalheEstoque.rota(id)) { launchSingleTop = true }
+                    }
+                )
+            }
+            composable(DetalheEstoque.ROUTE) { destino ->
+                DetalheEstoqueScreen(
+                    itemId = destino.arguments?.getString(DetalheEstoque.ARG_ID).orEmpty(),
+                    viewModel = materiaisViewModel,
+                    onVoltar = { nav.popBackStack(Aba.Materiais.route, inclusive = false) }
+                )
+            }
+            composable(Aba.Equipe.route) { ParticipantesScreen() }
+            composable(Aba.Ocorrencias.route) { OcorrenciasScreen() }
+            composable(Aba.Historico.route) { HistoricoScreen() }
+            composable(Aba.Perfil.route) {
+                ProfileScreen(totalPedidos = estadoMateriais.pedidos.size, onLogout = onLogout)
+            }
+        }
+    }
 
+    if (mostrarMais) {
+        ModalBottomSheet(onDismissRequest = { mostrarMais = false }) {
+            Aba.entries.filterNot { it.naBarra }.forEach { aba ->
+                ListItem(
+                    headlineContent = { Text(aba.rotulo) },
+                    leadingContent = { Icon(aba.icone, contentDescription = null) },
+                    modifier = Modifier.clickable {
+                        mostrarMais = false
+                        nav.irPara(aba)
+                    }
+                )
+            }
         }
     }
 }
 
-@Preview
-@Composable
-private fun AppPreview() {
-    PlanoObraTheme {
-        TelasScreen()
+// Cada aba guarda o próprio estado, e o botão Voltar do celular leva ao Painel
+private fun NavHostController.irPara(aba: Aba, restaurar: Boolean = true) {
+    navigate(aba.route) {
+        popUpTo(Aba.Painel.route) { saveState = true }
+        launchSingleTop = true
+        restoreState = restaurar
     }
 }

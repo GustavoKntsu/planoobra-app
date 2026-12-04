@@ -1,6 +1,7 @@
 package com.example.planoobra.data.di
 
 import android.content.Context
+import androidx.room.withTransaction
 import com.example.planoobra.data.local.PlanoObraDatabase
 import com.example.planoobra.data.network.ConstrutoraNetworkDataSource
 import com.example.planoobra.data.network.RetrofitConstrutoraNetworkDataSource
@@ -69,7 +70,8 @@ class OfflineFirstContainer private constructor(context: Context) {
             movimentacaoDao = database.movimentacaoEstoqueDao(),
             syncDao = database.syncOperationDao(),
             network = networkDataSource,
-            connectivityMonitor = connectivityMonitor
+            connectivityMonitor = connectivityMonitor,
+            emTransacao = { bloco -> database.withTransaction { bloco() } }
         )
     }
 
