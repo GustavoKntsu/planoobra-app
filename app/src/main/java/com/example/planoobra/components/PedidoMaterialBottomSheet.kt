@@ -34,6 +34,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.example.planoobra.models.Obra
 import com.example.planoobra.models.PedidoMaterial
+import com.example.planoobra.models.lerQuantidade
 import com.example.planoobra.models.statusPedidoMaterial
 import com.example.planoobra.models.urgenciasPedidoMaterial
 
@@ -62,7 +63,7 @@ fun PedidoMaterialBottomSheet(
     var obraMenuExpanded by remember { mutableStateOf(false) }
 
     val obraSelecionada = obras.firstOrNull { it.id == obraId }
-    val quantidadeNumero = quantidade.replace(',', '.').toDoubleOrNull()
+    val quantidadeNumero = lerQuantidade(quantidade)
     val quantidadeValida = quantidadeNumero != null && quantidadeNumero > 0
     val podeSalvar = obraSelecionada != null &&
         item.isNotBlank() &&

@@ -16,18 +16,28 @@ import com.example.planoobra.data.sync.ConnectivityMonitor
 import com.example.planoobra.data.sync.SyncEntityType
 import com.example.planoobra.data.sync.SyncOperationType
 import com.example.planoobra.data.sync.SyncQueueHelper
+import com.example.planoobra.models.MOVIMENTACAO_ENTRADA
+import com.example.planoobra.models.MOVIMENTACAO_SAIDA
 import com.example.planoobra.models.PedidoMaterial
+import com.example.planoobra.models.STATUS_EM_ESTOQUE
+import com.example.planoobra.models.ehItemDeEstoque
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 interface MaterialRepository {
     fun observarTodos(): Flow<List<PedidoMaterial>>
     fun observarPorObra(obraId: String): Flow<List<PedidoMaterial>>
+    fun observarEntidades(): Flow<List<MaterialEntity>>
+    fun observarMovimentacoes(): Flow<List<MovimentacaoEstoqueEntity>>
     fun observarEntidadesPorObra(obraId: String): Flow<List<MaterialEntity>>
     fun observarMovimentacoesPorObra(obraId: String): Flow<List<MovimentacaoEstoqueEntity>>
     suspend fun salvarMaterial(material: MaterialEntity): Result<MaterialEntity>
     suspend fun salvarPedido(pedido: PedidoMaterial): Result<PedidoMaterial>
     suspend fun registrarMovimentacao(movimentacao: MovimentacaoEstoqueEntity): Result<MovimentacaoEstoqueEntity>
+    suspend fun receberPedido(pedidoId: String, responsavel: String): Result<Unit>
     suspend fun excluirMaterial(materialId: String): Result<Unit>
     suspend fun sincronizar(obraId: String? = null): Result<Unit>
     suspend fun sincronizarMovimentacoes(obraId: String): Result<Unit>
@@ -39,14 +49,25 @@ class OfflineFirstMaterialRepository(
     private val syncDao: SyncOperationDao,
     private val network: ConstrutoraNetworkDataSource,
     private val connectivityMonitor: ConnectivityMonitor,
-    private val apiConfiguredProvider: () -> Boolean = { ApiConfig.isConfigured }
+    private val apiConfiguredProvider: () -> Boolean = { ApiConfig.isConfigured },
+    // No app é a transação do Room; nos testes roda direto
+    private val emTransacao: suspend (suspend () -> Unit) -> Unit = { bloco -> bloco() }
 ) : MaterialRepository {
+
+    // Evita que dois toques seguidos leiam o mesmo saldo antigo
+    private val estoqueMutex = Mutex()
 
     override fun observarTodos(): Flow<List<PedidoMaterial>> =
         materialDao.observarTodos().map { lista -> lista.map { it.toModel() } }
 
     override fun observarPorObra(obraId: String): Flow<List<PedidoMaterial>> =
         materialDao.observarPorObra(obraId).map { lista -> lista.map { it.toModel() } }
+
+    override fun observarEntidades(): Flow<List<MaterialEntity>> =
+        materialDao.observarTodos()
+
+    override fun observarMovimentacoes(): Flow<List<MovimentacaoEstoqueEntity>> =
+        movimentacaoDao.observarTodas()
 
     override fun observarEntidadesPorObra(obraId: String): Flow<List<MaterialEntity>> =
         materialDao.observarPorObra(obraId)
@@ -91,65 +112,151 @@ class OfflineFirstMaterialRepository(
 
     override suspend fun registrarMovimentacao(
         movimentacao: MovimentacaoEstoqueEntity
-    ): Result<MovimentacaoEstoqueEntity> {
-        val id = movimentacao.id.ifBlank { SyncQueueHelper.gerarId("mov") }
-        val agora = movimentacao.dataHora.takeIf { it > 0L } ?: System.currentTimeMillis()
-        val movNormalizada = movimentacao.copy(id = id, dataHora = agora)
+    ): Result<MovimentacaoEstoqueEntity> = runCatching {
+        var salva = movimentacao
+        estoqueMutex.withLock {
+            emTransacao { salva = aplicarMovimentacao(movimentacao) }
+        }
+        enviarEstoqueSeOnline()
+        salva
+    }
 
-        val materialAtual = materialDao.buscarPorId(movNormalizada.materialId)
-        if (materialAtual != null) {
-            val delta = if (movNormalizada.tipo.equals("SAIDA", ignoreCase = true)) {
-                -movNormalizada.quantidade
-            } else {
-                movNormalizada.quantidade
+    /**
+     * Dá entrada no estoque com a quantidade do pedido e marca o pedido como "Atendido".
+     * O id da movimentação vem do pedido, então receber duas vezes não dobra o saldo.
+     */
+    override suspend fun receberPedido(pedidoId: String, responsavel: String): Result<Unit> = runCatching {
+        estoqueMutex.withLock {
+            emTransacao {
+                val pedido = requireNotNull(materialDao.buscarPorId(pedidoId)) {
+                    "Pedido não encontrado."
+                }
+                require(!pedido.ehItemDeEstoque) { "Este item já está no estoque." }
+                require(pedido.status != "Cancelado") { "Pedido cancelado não pode ser recebido." }
+
+                val movimentacaoId = "mov_receb_$pedidoId"
+                if (movimentacaoDao.buscarPorId(movimentacaoId) == null) {
+                    val item = buscarItemEquivalente(pedido) ?: MaterialEntity(
+                        id = SyncQueueHelper.gerarId("est"),
+                        obraId = pedido.obraId,
+                        item = pedido.item,
+                        quantidade = 0.0,
+                        unidade = pedido.unidade,
+                        status = STATUS_EM_ESTOQUE
+                    ).also { gravarEEnfileirar(it) }
+                    aplicarMovimentacao(
+                        MovimentacaoEstoqueEntity(
+                            id = movimentacaoId,
+                            materialId = item.id,
+                            obraId = item.obraId,
+                            tipo = MOVIMENTACAO_ENTRADA,
+                            quantidade = pedido.quantidade,
+                            responsavel = responsavel,
+                            observacao = "Recebimento de pedido"
+                        )
+                    )
+                }
+                gravarEEnfileirar(
+                    pedido.copy(status = "Atendido", atualizadoEm = System.currentTimeMillis())
+                )
             }
-            val novoSaldo = (materialAtual.quantidade + delta).coerceAtLeast(0.0)
-            val materialAtualizado = materialAtual.copy(
-                quantidade = novoSaldo,
-                atualizadoEm = agora
-            )
-            materialDao.salvar(materialAtualizado)
-            SyncQueueHelper.enfileirarUpsert(
-                syncDao = syncDao,
-                entidade = SyncEntityType.MATERIAL,
-                registroId = materialAtualizado.id,
-                obraId = materialAtualizado.obraId,
-                payload = materialAtualizado.toDto()
-            )
+        }
+        enviarEstoqueSeOnline()
+    }
+
+    private suspend fun buscarItemEquivalente(pedido: MaterialEntity): MaterialEntity? =
+        materialDao.observarPorObra(pedido.obraId).first().firstOrNull {
+            it.ehItemDeEstoque &&
+                it.item.trim().equals(pedido.item.trim(), ignoreCase = true) &&
+                it.unidade.trim().equals(pedido.unidade.trim(), ignoreCase = true)
         }
 
-        movimentacaoDao.salvar(movNormalizada)
+    private suspend fun aplicarMovimentacao(
+        movimentacao: MovimentacaoEstoqueEntity
+    ): MovimentacaoEstoqueEntity {
+        val id = movimentacao.id.ifBlank { SyncQueueHelper.gerarId("mov") }
+        movimentacaoDao.buscarPorId(id)?.let { return it }
+
+        val ehSaida = movimentacao.tipo.equals(MOVIMENTACAO_SAIDA, ignoreCase = true)
+        require(ehSaida || movimentacao.tipo.equals(MOVIMENTACAO_ENTRADA, ignoreCase = true)) {
+            "Tipo de movimentação inválido."
+        }
+        require(movimentacao.quantidade.isFinite() && movimentacao.quantidade > 0) {
+            "Informe uma quantidade maior que zero."
+        }
+        val material = requireNotNull(materialDao.buscarPorId(movimentacao.materialId)) {
+            "Material não encontrado no estoque."
+        }
+        require(!ehSaida || movimentacao.quantidade <= material.quantidade) {
+            "Saldo insuficiente para esta saída."
+        }
+
+        val delta = if (ehSaida) -movimentacao.quantidade else movimentacao.quantidade
+        val agora = movimentacao.dataHora.takeIf { it > 0L } ?: System.currentTimeMillis()
+        gravarEEnfileirar(
+            material.copy(
+                // Três casas: evita saldos como 0,30000000000000004
+                quantidade = Math.round((material.quantidade + delta) * 1000) / 1000.0,
+                atualizadoEm = System.currentTimeMillis()
+            )
+        )
+
+        val normalizada = movimentacao.copy(id = id, obraId = material.obraId, dataHora = agora)
+        movimentacaoDao.salvar(normalizada)
         SyncQueueHelper.enfileirarUpsert(
             syncDao = syncDao,
             entidade = SyncEntityType.MOVIMENTACAO_ESTOQUE,
             registroId = id,
-            obraId = movNormalizada.obraId,
-            payload = movNormalizada.toDto()
+            obraId = normalizada.obraId,
+            payload = normalizada.toDto()
         )
+        return normalizada
+    }
 
+    private suspend fun gravarEEnfileirar(material: MaterialEntity) {
+        materialDao.salvar(material)
+        SyncQueueHelper.enfileirarUpsert(
+            syncDao = syncDao,
+            entidade = SyncEntityType.MATERIAL,
+            registroId = material.id,
+            obraId = material.obraId,
+            payload = material.toDto()
+        )
+    }
+
+    private suspend fun enviarEstoqueSeOnline() {
         if (connectivityMonitor.isCurrentlyOnline() && apiConfiguredProvider()) {
-            val matPush = enviarPendenciasMateriais()
-            if (matPush.isSuccess) {
+            if (enviarPendenciasMateriais().isSuccess) {
                 enviarPendenciasMovimentacoes()
             }
         }
-        return Result.success(movNormalizada)
     }
 
-    override suspend fun excluirMaterial(materialId: String): Result<Unit> {
-        val obraId = materialDao.buscarPorId(materialId)?.obraId
-        materialDao.excluirPorId(materialId)
-        SyncQueueHelper.enfileirarDelete(
-            syncDao = syncDao,
-            entidade = SyncEntityType.MATERIAL,
-            registroId = materialId,
-            obraId = obraId
-        )
-
+    override suspend fun excluirMaterial(materialId: String): Result<Unit> = runCatching {
+        estoqueMutex.withLock {
+            emTransacao {
+                val obraId = materialDao.buscarPorId(materialId)?.obraId
+                materialDao.excluirPorId(materialId)
+                // As movimentações somem junto (CASCADE). Sem isto, a fila tentaria
+                // enviar movimentações de um material que não existe mais.
+                syncDao.listarPorEntidade(SyncEntityType.MOVIMENTACAO_ESTOQUE.wireName)
+                    .filter {
+                        SyncQueueHelper.gson
+                            .fromJson(it.payloadJson, MovimentacaoEstoqueDto::class.java)
+                            ?.materialId == materialId
+                    }
+                    .forEach { syncDao.removerPorId(it.id) }
+                SyncQueueHelper.enfileirarDelete(
+                    syncDao = syncDao,
+                    entidade = SyncEntityType.MATERIAL,
+                    registroId = materialId,
+                    obraId = obraId
+                )
+            }
+        }
         if (connectivityMonitor.isCurrentlyOnline() && apiConfiguredProvider()) {
             enviarPendenciasMateriais()
         }
-        return Result.success(Unit)
     }
 
     override suspend fun sincronizar(obraId: String?): Result<Unit> {
